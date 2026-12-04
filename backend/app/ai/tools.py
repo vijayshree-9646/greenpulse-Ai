@@ -9,6 +9,7 @@ from model text.
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -18,6 +19,7 @@ from .. import air, config, engine, ml_results
 from ..data_loader import first_row_from_df, load_optional_dataset, load_required_dataset, records_from_df, zone_key
 from ..external_apis import get_environment_data
 from ..spatial import cell_feature_collection, cell_history_records, spatial_summary
+from . import grounding as gr
 from .methodology import search_methodology
 
 MAX_PAYLOAD_CHARS = 14_000
@@ -35,8 +37,9 @@ LIMITATIONS = [
     "NDVI green-cover thresholds are project-calibrated, not universal ecological classes.",
     "Dynamic World land cover is a supporting ~10 m indicator, not building-level ground truth.",
     "PM2.5/PM10 'now' values are Open-Meteo/CAMS modelled regional estimates near one coordinate, not campus sensor readings; they do not affect priority.",
-    "The air-quality models (B1-B4) use daily PM2.5 at reference monitors in Punjab; fire shares are model attributions, not causal proof, and the next-day warning is tested on past data, not a live forecast.",
-    "PM2.5 removed by trees is a dry-deposition estimate with a wide low-high range, not a measurement.",
+    "The air-quality models (B1-B4) use daily PM2.5 at reference monitors in Punjab; the fire share is a model sensitivity (fire features set to zero), not measured source apportionment, and the next-day warning is a historical evaluation with observed next-day weather, not a live forecast.",
+    "PM2.5 removed by trees is a conditional dry-deposition estimate with a wide low-high range, not a measurement and not a guaranteed fall in ambient PM2.5 or health risk.",
+    "Plans are compared with baselines that obey the same constraints (capacity, minimum site, 40% zone cap); the historical greedy baseline ignored the zone cap.",
     "Sentinel-2 (seasonal) and Landsat (annual) are different sensors and are never merged.",
     "No causal link between vegetation change and campus air quality is claimed or tested.",
 ]
@@ -71,6 +74,7 @@ class ToolResult:
     evidence: list[dict[str, Any]] = field(default_factory=list)
     facts: list[dict[str, Any]] = field(default_factory=list)
     visual: dict[str, Any] | None = None
+    grounded: list[dict[str, Any]] = field(default_factory=list)  # structured facts (app/ai/grounding.py)
 
 
 def _engine_unavailable() -> "ToolInputError":
@@ -201,6 +205,161 @@ class MethodologyArgs(BaseModel):
 # ---------------------------------------------------------------- tool implementations
 
 
+# ---------------------------------------------------------------- structured facts for claim-level checks
+
+
+def _run_a() -> str | None:
+    try:
+        return (engine.provenance() or {}).get("run_id")
+    except Exception:  # provenance is optional context for a fact
+        return None
+
+
+def _run_b() -> str | None:
+    try:
+        return (air.integrity() or {}).get("run_id")
+    except Exception:
+        return None
+
+
+def _keep(items) -> list[dict[str, Any]]:
+    return [item for item in items if item]
+
+
+PLAN_BASELINES = (
+    ("greedy: highest priority first", "milp_gain_over_greedy_priority_constrained_pct",
+     [r"highest[- ]priority", r"priority[- ]first", r"greedy[^.,;\d%]{0,20}\bpriority\b", r"\bpriority[- ]greedy\b", r"\bby priority\b"]),
+    ("greedy: highest benefit per tree first", "milp_gain_over_greedy_benefit_constrained_pct",
+     [r"benefit[- ]per[- ]tree", r"highest[- ]benefit", r"greedy[^.,;\d%]{0,20}\bbenefit\b", r"\bbenefit[- ]greedy\b", r"\bby benefit\b"]),
+    ("random site order (mean of 200 runs)", "milp_gain_over_random_constrained_pct", [r"\brandom\b"]),
+)
+
+
+def _zone_facts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    run = _run_a()
+    return _keep(gr.make_fact("zone.mean_priority", f"{row['zone_id']} {row['zone_name']}", row.get("mean_priority"), "score",
+                              aliases=[rf"\b{re.escape(str(row['zone_id']))}\b", re.escape(str(row["zone_name"]))], decimals=2,
+                              source="backend/data/ml/cell_priority.csv (area-weighted zone mean)", run_id=run,
+                              label=f"{row['zone_id']} mean priority") for row in rows)
+
+
+def _plan_facts(plan: dict[str, Any]) -> list[dict[str, Any]]:
+    run, budget = _run_a(), plan.get("tree_budget")
+    fair = plan.get("fair_comparison") or {}
+    out = [gr.make_fact("planting.optimiser_gain_pct", label, fair.get(key), "%", aliases=aliases, generic=[r"\bgreedy\b"],
+                        context=str(budget), decimals=1, run_id=run, label=f"Optimiser vs {label}, {budget} trees",
+                        source="/api/plan/fair-comparison (computed from the active run's plans)")
+           for label, key, aliases in PLAN_BASELINES]
+    return _keep(out) + _b3_facts(plan.get("air_benefit") or {}, budget)
+
+
+def _b3_facts(block: dict[str, Any], budget: Any) -> list[dict[str, Any]]:
+    if block.get("status") != "done":
+        return []
+    run = _run_b()
+    removal = block.get("removal_kg_per_year") or {}
+    return _keep(gr.make_fact("b3.plan_removal_kg_per_year", f"{budget}-tree plan, {level}", removal.get(level), "kg/yr", aliases=[],
+                              context=str(budget), decimals=1, run_id=run, label=f"B3 {level}, {budget}-tree plan",
+                              source="B3 dry-deposition estimate (air_summary.json assumptions x allocated trees)")
+                 for level in ("low", "central", "high"))
+
+
+WARNING_ENTITIES = {
+    "gradient_boosting": [r"gradient[- ]boost\w*", r"\bGB\b"],
+    "logistic_regression": [r"logistic(?: regression)?", r"\bLR\b"],
+    "persistence_today_over_60": [r"same as today", r"persistence"],
+    "monthly_climatology": [r"(?:monthly )?climatolog\w*"],
+    "cams_next_day_over_60": [r"\bCAMS\b"],
+}
+WARNING_METRICS = {"f1": [r"\bF1\b"], "precision": [r"precision"], "recall": [r"recall", r"hit rate"],
+                   "false_alarm_ratio": [r"false[- ]alarm"], "auc": [r"\bAUC\b", r"\bROC\b"], "brier": [r"Brier"]}
+
+
+def _warning_facts(skill: dict[str, Any]) -> list[dict[str, Any]]:
+    run, out = _run_b(), []
+    for context, rows in (("holdout_2026", skill.get("oct_nov_2026") or []), ("leave_one_year_out", skill.get("all_years") or [])):
+        for row in rows:
+            aliases = WARNING_ENTITIES.get(row.get("key"), [re.escape(str(row.get("label", "")))])
+            for metric, terms in WARNING_METRICS.items():
+                if context == "leave_one_year_out" and metric not in ("f1", "auc", "brier"):
+                    continue  # keeps the payload under its size cap; these three are what answers quote for LOYO
+                out.append(gr.make_fact(f"b2.{metric}", f"{row.get('label')} ({context.replace('_', ' ')})", row.get(metric), "score",
+                                        aliases=aliases, metric_terms=terms, context=context, decimals=3, run_id=run,
+                                        label=f"B2 {metric.replace('_', ' ')}, {row.get('label')}, {context.replace('_', ' ')}",
+                                        source="backend/data/ml/air_summary.json (b2_warning)"))
+    if skill.get("pairs_holdout") is not None:
+        out.append(gr.make_fact("b2.pairs", "Oct-Nov 2026 holdout pairs", skill.get("pairs_holdout"), "count", aliases=[r"\bholdout\b"],
+                                nouns=["pair", "day", "station-day"], decimals=0, run_id=run, label="B2 holdout pairs",
+                                source="backend/data/ml/air_warning_holdout_2026.csv"))
+    return _keep(out)
+
+
+DRIVER_ENTITIES = {
+    "gradient_boosting": [r"gradient[- ]boost\w*(?![^.,;]{0,12}without)"],
+    "gradient_boosting_without_fires": [r"without fire\w*"],
+    "linear_ridge": [r"\bridge\b", r"linear model"],
+    "station_month_climatology": [r"station[- ]month", r"climatolog\w*"],
+    "cams_global_model": [r"\bCAMS\b"],
+}
+
+
+def _driver_facts(drivers: dict[str, Any], season: dict[str, Any] | None) -> list[dict[str, Any]]:
+    run, out = _run_b(), []
+    for row in drivers.get("baselines") or []:
+        for context, key in (("all_days", "mae_all"), ("oct_nov", "mae_oct_nov"), ("holdout_2026", "mae_2026_holdout")):
+            out.append(gr.make_fact("b1.mae_ugm3", f"{row.get('label')} ({context.replace('_', ' ')})", row.get(key), "µg/m³",
+                                    aliases=DRIVER_ENTITIES.get(row.get("key"), [re.escape(str(row.get("label", "")))]),
+                                    metric_terms=[r"\bMAE\b", r"\berrors?\b"], requires_term=True, context=context, decimals=1,
+                                    run_id=run, label=f"B1 MAE, {row.get('label')}, {context.replace('_', ' ')}",
+                                    source="backend/data/ml/air_summary.json (b1_drivers)"))
+    fire = drivers.get("fire_contribution") or {}
+    out.append(gr.make_fact("b1.fire_share", "fire-feature sensitivity, all monitors", fire.get("share_of_oct_nov_pm25"), "share",
+                            aliases=[r"fire[- ]feature sensitivity", r"fire share", r"share of[^.,;\d]{0,30}pm"], decimals=1, run_id=run,
+                            label="B1 fire-feature sensitivity (share of Oct-Nov PM2.5)", source="backend/data/ml/air_summary.json"))
+    for entity, key, aliases in (("all monitors", "ugm3_all_stations", [r"all (?:monitors|stations)", r"across (?:all )?(?:the )?monitors"]),
+                                 ("Patiala", "ugm3_patiala", [r"\bpatiala\b"]),
+                                 ("smoky days", "ugm3_smoky_days", [r"smoky days?", r"\bsmoky\b"])):
+        out.append(gr.make_fact("b1.fire_part_ugm3", entity, fire.get(key), "µg/m³", aliases=aliases, context="leave_one_year_out",
+                                decimals=1, run_id=run, label=f"B1 modelled fire part, {entity} (leave one year out)",
+                                source="backend/data/ml/air_summary.json"))
+    if season and season.get("station"):
+        name = str(season["station"]).split(",")[0].split("-")[0].strip()
+        for metric, key in (("b1.fire_part_ugm3", "mean_fire_contribution_ugm3"), ("b1.season_mean_ugm3", "mean_observed_ugm3"),
+                            ("b1.season_model_ugm3", "mean_model_ugm3"), ("b1.season_model_without_fires_ugm3", "mean_model_without_fires_ugm3")):
+            out.append(gr.make_fact(metric, f"{name}, 2026 holdout", season.get(key), "µg/m³",
+                                    aliases=[rf"\b{re.escape(name)}\b"], context="holdout_2026", decimals=1, run_id=run,
+                                    label=f"{key.replace('_', ' ')}, {name} Oct-Nov 2026", source="backend/data/ml/air_pm25_holdout_2026.csv"))
+    return _keep(out)
+
+
+TREND_ENTITIES = {
+    "fires_200km": [r"fire detections(?: within 200 ?km)?", r"\bfires? within(?: 200 ?km)?", r"\bcrop fires\b", r"\bfires\b(?![- ](?:part|contribution|features?))"],
+    "fire_part": [r"fire (?:part|contribution)", r"\bfrom fires\b", r"modell?ed fire"],
+    "observed_pm25": [r"observed[^.,;\d]{0,30}pm\s?2\.5", r"observed pm", r"\bobserved\b(?! minus)"],
+    "non_fire_pm25": [r"observed minus", r"non[- ]fire", r"other (?:pm|sources)"],
+    "unhealthy_share": [r"unhealthy (?:days|share)", r"share of (?:unhealthy )?days"],
+}
+TREND_SLOPE_UNITS = {"fires_200km": "count", "observed_pm25": "µg/m³/yr", "fire_part": "µg/m³/yr", "non_fire_pm25": "µg/m³/yr",
+                     "unhealthy_share": "score"}
+
+
+def _trend_facts(trend: dict[str, Any]) -> list[dict[str, Any]]:
+    run, out = _run_b(), []
+    change, tests = trend.get("change_pct") or {}, trend.get("trends") or {}
+    for key, aliases in TREND_ENTITIES.items():
+        label = key.replace("_", " ")
+        out.append(gr.make_fact("b4.change_pct", label, change.get(key), "%", aliases=aliases, decimals=1, run_id=run,
+                                label=f"B4 change 2018-19 to 2025-26, {label}", source="backend/data/ml/air_burn_season_by_year.csv"))
+        test = tests.get(key) or {}
+        out.append(gr.make_fact("b4.mann_kendall_p", label, test.get("mann_kendall_p"), "p", aliases=aliases, decimals=3,
+                                metric_terms=[r"\bp\s*[=<>]", r"p-value", r"Mann[- ]Kendall", r"significan"], run_id=run,
+                                label=f"B4 Mann-Kendall p, {label}", source="backend/data/ml/air_summary.json (b4_fire_trend)"))
+        out.append(gr.make_fact("b4.sen_slope_per_year", label, test.get("sen_slope_per_year"), TREND_SLOPE_UNITS[key], aliases=aliases,
+                                decimals=3, metric_terms=[r"\bSen", r"slope", r"per year", r"/\s?y(?:ea)?r"], run_id=run,
+                                label=f"B4 Sen slope per year, {label}", source="backend/data/ml/air_summary.json (b4_fire_trend)"))
+    return _keep(out)
+
+
 def _engine_evidence(detail: str = "AHP weights, zone = area-weighted mean of cell priority") -> dict[str, Any]:
     run_at = (ml_results._json("run_metadata.json") or {}).get("run_at_utc")  # noqa: SLF001
     return {"id": "priority-ranking", "label": "Priority ranking (decision engine)", "source": ENGINE_SOURCE,
@@ -290,7 +449,7 @@ def zone_rankings(snapshot: AnalysisSnapshot, _: NoArgs) -> ToolResult:
                   _drivers_text(row["drivers"])] for row in rows],
         "source": "Decision engine",
     }
-    return ToolResult(payload, [_engine_evidence()], facts, visual)
+    return ToolResult(payload, [_engine_evidence()], facts, visual, grounded=_zone_facts(rows))
 
 
 def zone_details(snapshot: AnalysisSnapshot, args: ZoneArgs) -> ToolResult:
@@ -338,7 +497,7 @@ def zone_details(snapshot: AnalysisSnapshot, args: ZoneArgs) -> ToolResult:
         {"id": "sentinel2-history", "label": "Sentinel-2 NDVI history", "source": "thapar_historical_zone_ndvi_2018_2025.csv",
          "detail": f"{SENTINEL_LABEL}, Oct-Dec composites", "as_of": None},
     ]
-    return ToolResult(payload, evidence, facts, visual)
+    return ToolResult(payload, evidence, facts, visual, grounded=_zone_facts(snapshot.zones()))
 
 
 INDICATOR_METRICS = [
@@ -403,7 +562,7 @@ def compare_zones(snapshot: AnalysisSnapshot, args: CompareArgs) -> ToolResult:
     }
     facts = [{"label": f"{row['zone_id']} mean priority", "value": _fmt(row["mean_priority"], 2), "unit": "/100",
               "detail": f"{row['zone_name']} · rank {row['rank']}", "source": "Decision engine"} for row in rows]
-    return ToolResult(payload, [_engine_evidence()], facts, visual)
+    return ToolResult(payload, [_engine_evidence()], facts, visual, grounded=_zone_facts(snapshot.zones()))
 
 
 def _series(records: list[dict[str, Any]], field_name: str, digits: int) -> list[dict[str, Any]]:
@@ -598,8 +757,13 @@ def air_quality_drivers(_: AnalysisSnapshot, args: StationArgs) -> ToolResult:
         "level": "Model of daily PM2.5 at reference monitors in Punjab (regional context; not a priority criterion)",
         "data": drivers.get("data"),
         "fire_contribution_oct_nov": fire,
-        "fire_contribution_2026_unseen_season": drivers.get("fire_contribution_2026"),
+        "fire_contribution_interpretation": fire.get("interpretation"),
+        "fire_contribution_2026_holdout": drivers.get("fire_contribution_2026"),
+        "training_period_for_2026_holdout": drivers.get("train_period_for_holdout"),
         "shap_share_by_group_oct_nov": drivers.get("shap_groups_oct_nov"),
+        "shap_definition": drivers.get("shap_definition"),
+        "leave_one_year_out_note": drivers.get("leave_one_year_out_note"),
+        "leave_stations_out_issue": drivers.get("leave_stations_out_issue"),
         "error_vs_baselines_mae_ugm3": drivers.get("baselines"),
         "burning_seasons_where_model_beats_average": drivers.get("years_model_beats_average"),
         "validation": drivers.get("validation"),
@@ -610,16 +774,16 @@ def air_quality_drivers(_: AnalysisSnapshot, args: StationArgs) -> ToolResult:
         payload["season_2026"] = _season_brief(args.station)
     share = fire.get("share_of_oct_nov_pm25")
     facts = [
-        {"label": "Fire share of Oct-Nov PM2.5", "value": _fmt(share * 100 if share is not None else None, 0, "%"), "unit": "",
-         "detail": f"About {_fmt(fire.get('ugm3_all_stations'), 1)} µg/m³ (model estimate)", "source": "B1"},
-        {"label": "PM2.5 from fires, Patiala", "value": _fmt(fire.get("ugm3_patiala"), 1), "unit": "µg/m³", "detail": "Oct-Nov average (model estimate)", "source": "B1"},
-        {"label": "Weather share (SHAP)", "value": _fmt((drivers.get("shap_groups_oct_nov") or {}).get("weather", 0) * 100, 0, "%"), "unit": "", "source": "B1"},
+        {"label": "Fire-feature sensitivity, Oct-Nov PM2.5", "value": _fmt(share * 100 if share is not None else None, 0, "%"), "unit": "",
+         "detail": f"About {_fmt(fire.get('ugm3_all_stations'), 1)} µg/m³ of modelled PM2.5; not measured apportionment", "source": "B1"},
+        {"label": "Modelled fire part, Patiala", "value": _fmt(fire.get("ugm3_patiala"), 1), "unit": "µg/m³", "detail": "Oct-Nov average (model sensitivity)", "source": "B1"},
+        {"label": "Weather share of attribution (SHAP)", "value": _fmt((drivers.get("shap_groups_oct_nov") or {}).get("weather", 0) * 100, 0, "%"), "unit": "", "source": "B1"},
     ]
-    visual = {"type": "table", "title": "Daily PM2.5 model vs baselines (MAE, µg/m³)", "columns": ["Method", "All days", "Oct-Nov", "Unseen 2026"],
-              "rows": [[row["label"], _fmt(row.get("mae_all"), 1), _fmt(row.get("mae_oct_nov"), 1), _fmt(row.get("mae_2026_unseen"), 1)]
+    visual = {"type": "table", "title": "Daily PM2.5 model vs baselines (MAE, µg/m³)", "columns": ["Method", "All days", "Oct-Nov", "Oct-Nov 2026 holdout"],
+              "rows": [[row["label"], _fmt(row.get("mae_all"), 1), _fmt(row.get("mae_oct_nov"), 1), _fmt(row.get("mae_2026_holdout"), 1)]
                        for row in drivers.get("baselines") or []], "source": "B1"}
     evidence = _air_evidence("drivers", "B1 · What drives daily PM2.5", "Gradient boosting, leave one year out; fire share = with vs without fire features", summary)
-    return ToolResult(payload, evidence, facts, visual)
+    return ToolResult(payload, evidence, facts, visual, grounded=_driver_facts(drivers, payload.get("season_2026")))
 
 
 def fire_trend(_: AnalysisSnapshot, __: NoArgs) -> ToolResult:
@@ -628,70 +792,92 @@ def fire_trend(_: AnalysisSnapshot, __: NoArgs) -> ToolResult:
     change = trend.get("change_pct") or {}
     payload = {
         "finding": trend.get("finding"),
+        "finding_detail": trend.get("finding_detail"),
+        "labels": trend.get("labels"),
         "stations": trend.get("stations"),
         "change_2018_19_to_2025_26_pct": change,
         "mann_kendall_and_sen_slope": trend.get("trends"),
+        "sen_slope_units": {"fires_200km": "fire detections per station-day, per year", "observed_pm25": "µg/m³ per year",
+                            "fire_part": "µg/m³ per year", "non_fire_pm25": "µg/m³ per year",
+                            "unhealthy_share": "share of days above 60 µg/m³, per year"},
         "spearman_fires_vs_fire_contribution": trend.get("spearman_fires_vs_fire_contribution"),
         "spearman_fires_vs_observed_pm25": trend.get("spearman_fires_vs_observed_pm25"),
         "yearly_oct_nov_means": trend.get("yearly"),
         "note": trend.get("note"),
-        "units": "PM2.5 in µg/m³; fires = MODIS detections per day within 200 km (or upwind); fire_part = model estimate of PM2.5 from fires",
+        "units": ("PM2.5 in µg/m³; fires = mean MODIS detections per station-day within 200 km of each monitor (monitors share fires; "
+                  "not a regional total); fire_part = modelled fire contribution (a sensitivity); non_fire_pm25 = observed minus fire_part"),
     }
     facts = [
         {"label": "Fires within 200 km", "value": _fmt(change.get("fires_200km"), 0, "%", signed=True), "unit": "", "detail": "2018-19 to 2025-26", "source": "B4"},
-        {"label": "PM2.5 from fires", "value": _fmt(change.get("fire_part"), 0, "%", signed=True), "unit": "", "detail": "Model estimate", "source": "B4"},
+        {"label": "Modelled fire contribution", "value": _fmt(change.get("fire_part"), 0, "%", signed=True), "unit": "", "detail": "Model sensitivity", "source": "B4"},
         {"label": "Observed Oct-Nov PM2.5", "value": _fmt(change.get("observed_pm25"), 0, "%", signed=True), "unit": "", "detail": "Measured", "source": "B4"},
     ]
-    visual = {"type": "table", "title": "October-November by year", "columns": ["Year", "Fires/day (200 km)", "PM2.5 from fires", "Other PM2.5", "Observed PM2.5"],
+    visual = {"type": "table", "title": "October-November by year", "columns": ["Year", "Fires per station-day (200 km)", "Modelled fire part", "Observed minus fire part", "Observed PM2.5"],
               "rows": [[str(row.get("year")), _fmt(row.get("fires_200km"), 0), _fmt(row.get("fire_part"), 1), _fmt(row.get("non_fire_pm25"), 1), _fmt(row.get("observed_pm25"), 1)]
                        for row in trend.get("yearly") or []], "source": "B4"}
     evidence = _air_evidence("fire-trend", "B4 · Fewer crop fires, cleaner air?", "Mann-Kendall + Sen's slope on yearly Oct-Nov means, 4 CPCB monitors", summary)
-    return ToolResult(payload, evidence, facts, visual)
+    return ToolResult(payload, evidence, facts, visual, grounded=_trend_facts(trend))
 
 
 def smoke_warning(_: AnalysisSnapshot, __: NoArgs) -> ToolResult:
     summary = _air_summary()
     warning = air.warning()
     payload = {
-        "data_mode": "NOT a live forecast: model probabilities for the day after the latest day in the dataset",
+        "data_mode": ("HISTORICAL EVALUATION, not a live forecast: next-day exceedance probabilities for past issue dates whose "
+                      "outcomes are already known; tested with observed next-day weather (reanalysis)"),
+        "event_definition": warning.get("event_definition"),
         "threshold_ugm3": warning.get("threshold_ugm3"),
-        "stations": warning.get("stations"),
+        "issue_dates": warning.get("issue_dates"),
+        "latest_pair_per_station": warning.get("stations"),
+        "outcome_counts_per_station": [{"station": e["station_short"], **e["counts"]} for e in warning.get("evaluation") or []],
         "skill": warning.get("skill"),
         "note": warning.get("note"),
     }
-    facts = [{"label": f"{row['station_short']}: unhealthy next day", "value": _fmt((row.get("probability_unhealthy_next_day") or 0) * 100, 0, "%"), "unit": "",
-              "detail": row.get("date_label"), "source": "B2"} for row in (warning.get("stations") or [])[:4]]
-    skill = (warning.get("skill") or {}).get("all_years") or []
-    visual = {"type": "table", "title": "Next-day warning skill, all years", "columns": ["Method", "Hit rate", "False alarms", "F1"],
-              "rows": [[row["label"], _fmt(row.get("hit_rate"), 2), _fmt(row.get("false_alarm_ratio"), 2), _fmt(row.get("f1"), 2)] for row in skill], "source": "B2"}
-    evidence = _air_evidence("warning", "B2 · Next-day unhealthy-air warning", "Gradient-boosting classifier; tested with observed next-day weather", summary,
+    facts = [{"label": f"{row['station_short']}: next-day exceedance", "value": _fmt((row.get("probability_unhealthy_next_day") or 0) * 100, 0, "%"), "unit": "",
+              "detail": f"{row.get('date_label')}; observed {_fmt(row.get('observed_next_day'), 0)} µg/m³", "source": "B2"}
+             for row in (warning.get("stations") or [])[:4]]
+    skill = (warning.get("skill") or {}).get("oct_nov_2026") or []
+    visual = {"type": "table", "title": "Historical next-day warning, Oct-Nov 2026 holdout", "columns": ["Method", "Precision", "Recall", "F1", "Brier"],
+              "rows": [[row["label"], _fmt(row.get("precision"), 2), _fmt(row.get("recall"), 2), _fmt(row.get("f1"), 2), _fmt(row.get("brier"), 3)] for row in skill], "source": "B2"}
+    evidence = _air_evidence("warning", "B2 · Historical next-day exceedance warning", "Classifiers on today's PM2.5, fires and observed next-day weather", summary,
                              source="backend/data/ml/air_warning_holdout_2026.csv and air_summary.json")
-    return ToolResult(payload, evidence, facts, visual)
+    return ToolResult(payload, evidence, facts, visual, grounded=_warning_facts(warning.get("skill") or {}))
 
 
-def tree_air_benefit(_: AnalysisSnapshot, __: NoArgs) -> ToolResult:
+def tree_air_benefit(_: AnalysisSnapshot, args: PlanArgs) -> ToolResult:
     summary = _air_summary()
     trees = summary["trees"]
-    campus, plan = trees.get("campus_kg_per_year") or {}, trees.get("plan_kg_per_year") or {}
+    campus = trees.get("campus_kg_per_year") or {}
+    plan_block = air.tree_benefit(args.trees)
+    if plan_block is None:
+        raise ToolInputError(f"No precomputed plan for {args.trees} trees. Available numbers of trees: {engine.plan_budgets()}.")
+    if plan_block.get("status") != "done":
+        raise ToolInputError(plan_block.get("note") or "The planting estimate is not available.")
+    plan = plan_block.get("removal_kg_per_year") or {}
     payload = {
-        "level": "Physical ESTIMATE (dry deposition), not a measurement; wide low-high range",
+        "level": "Conditional physical ESTIMATE (dry deposition), not a measurement; wide low-high range; not a guaranteed change in ambient PM2.5",
         "campus_tree_canopy_ha": trees.get("campus_canopy_ha"),
         "patiala_mean_pm25_ugm3": trees.get("patiala_mean_pm25"),
         "pm25_removed_by_campus_trees_kg_per_year": campus,
-        "planting_plan_new_canopy_m2": trees.get("plan_new_canopy_m2"),
-        "pm25_removed_by_planting_plan_kg_per_year": plan,
-        "assumptions": trees.get("assumptions"),
-        "interpretation": trees.get("interpretation"),
+        "planting_plan": {key: plan_block.get(key) for key in ("requested_trees", "allocated_trees", "sites", "new_canopy_m2",
+                                                               "removal_kg_per_year", "share_of_existing_central_pct", "available_budgets")},
+        "assumptions": plan_block.get("assumptions"),
+        "interpretation": plan_block.get("interpretation"),
         "priority_effect": summary.get("priority_effect"),
     }
     facts = [
         {"label": "Removed by campus trees", "value": _fmt(campus.get("central"), 0), "unit": "kg/yr",
          "detail": f"Estimate, range {_fmt(campus.get('low'), 0)}-{_fmt(campus.get('high'), 0)} kg", "source": "B3"},
-        {"label": "Added by the planting plan", "value": _fmt(plan.get("central"), 1), "unit": "kg/yr",
-         "detail": f"Estimate, range {_fmt(plan.get('low'), 1)}-{_fmt(plan.get('high'), 1)} kg", "source": "B3"},
+        {"label": f"Added by the {plan_block.get('allocated_trees')}-tree plan", "value": _fmt(plan.get("central"), 1), "unit": "kg/yr",
+         "detail": f"Conditional estimate, range {_fmt(plan.get('low'), 1)}-{_fmt(plan.get('high'), 1)} kg", "source": "B3"},
     ]
-    evidence = _air_evidence("trees", "B3 · PM2.5 removed by trees", "Deposition velocity x concentration x leaf area, minus resuspension", summary)
-    return ToolResult(payload, evidence, facts)
+    evidence = _air_evidence("trees", "B3 · PM2.5 deposited on trees", "Deposition velocity x concentration x leaf area, minus resuspension; plan from the active planting run", summary)
+    run = _run_b()
+    grounded = _b3_facts(plan_block, plan_block.get("requested_trees")) + _keep(
+        gr.make_fact("b3.campus_removal_kg_per_year", f"existing campus trees, {level}", campus.get(level), "kg/yr", aliases=[],
+                     decimals=0, run_id=run, label=f"B3 {level}, existing campus trees", source="backend/data/ml/air_summary.json (b3_trees)")
+        for level in ("low", "central", "high"))
+    return ToolResult(payload, evidence, facts, grounded=grounded)
 
 
 CELL_FIELDS = [
@@ -885,7 +1071,20 @@ def planting_plan(_: AnalysisSnapshot, args: PlanArgs) -> ToolResult:
         "trees": m.get("trees"), "site_count": m.get("sites"),
         "mean_cooling_in_planted_cells_c": _num(m.get("mean_cooling_in_planted_cells_c"), 3),
         "campus_mean_cooling_c": _num(m.get("campus_mean_cooling_c"), 4),
-        "objective_vs_greedy_highest_priority": {"optimiser": _num(m.get("milp_objective"), 1), "greedy": _num(m.get("greedy_priority_objective"), 1)},
+        "requested_trees": plan.get("requested_trees"), "allocated_trees": plan.get("allocated_trees"),
+        "solver_status": m.get("milp_status"),
+        "air_benefit_kg_per_year": (plan.get("air_benefit") or {}).get("removal_kg_per_year"),
+        # One labelled row per baseline, so a model cannot pair a percentage with the wrong baseline.
+        "optimiser_vs_baselines_same_constraints": [
+            {"baseline": label, "optimiser_gain_pct": _num((plan.get("fair_comparison") or {}).get(key), 1)}
+            for label, key in (("greedy: highest priority first", "milp_gain_over_greedy_priority_constrained_pct"),
+                               ("greedy: highest benefit per tree first", "milp_gain_over_greedy_benefit_constrained_pct"),
+                               ("random site order (mean of 200 runs)", "milp_gain_over_random_constrained_pct"))],
+        "optimiser_never_below_a_feasible_baseline": (plan.get("fair_comparison") or {}).get("milp_not_below_any_feasible_heuristic"),
+        "fair_comparison_note": ("Gains are in the optimiser's own objective (priority-weighted cooling). Every baseline obeys the same capacity, "
+                                 "minimum-site and 40% zone-cap constraints; the historical greedy baseline ignored the zone cap and its plans "
+                                 "are infeasible, so it is not a fair comparison."),
+        "optimiser_objective": _num(m.get("milp_objective"), 1),
         "trees_by_zone": plan.get("trees_by_zone"),
         "top_sites": [{key: site.get(key) for key in ("cell_id", "zone_id", "planned_trees", "expected_cooling_c", "priority_rank")}
                       for site in plan.get("sites", [])[:20]],
@@ -901,7 +1100,10 @@ def planting_plan(_: AnalysisSnapshot, args: PlanArgs) -> ToolResult:
     ]
     evidence = [{"id": f"ml-plan-{plan['tree_budget']}", "label": f"Planting plan · {plan['tree_budget']} trees",
                  "source": "backend/data/ml/planting_plans_by_budget.csv", "detail": "Precomputed by the offline optimiser", "as_of": None}]
-    return ToolResult(payload, evidence, facts)
+    grounded = _plan_facts(plan)
+    facts += [{"label": f"vs {label.split(' (')[0]}", "value": _fmt((plan.get("fair_comparison") or {}).get(key), 1, "%", signed=True), "unit": "",
+               "detail": "same constraints", "source": "Fair comparison"} for label, key, _ in PLAN_BASELINES[:2]]
+    return ToolResult(payload, evidence, facts, grounded=grounded)
 
 
 # ---------------------------------------------------------------- registry
@@ -955,10 +1157,11 @@ TOOLS: dict[str, ToolSpec] = {
                                                                           "description": "CPCB monitor for the 2026 season summary."}}}),
         ToolSpec("get_fire_trend", "Fewer crop fires, cleaner air? (model B4): Oct-Nov fires, PM2.5 from fires and other PM2.5 at 4 CPCB monitors for each year 2018-2026, percent changes, Mann-Kendall p-values and Sen's slopes.",
                  "Reading the fire trend", NoArgs, fire_trend, _no_params),
-        ToolSpec("get_smoke_warning", "Next-day unhealthy-air warning (model B2, PM2.5 above 60 µg/m³): probability for each CPCB monitor on the latest day in the dataset (NOT a live forecast) and the warning's skill against 'same as today' and CAMS.",
+        ToolSpec("get_smoke_warning", "Historical next-day exceedance warning (model B2, daily mean PM2.5 above 60 µg/m³): past issue and target dates per CPCB monitor with probabilities and the observed outcomes, and skill against 'same as today', climatology and CAMS. A historical evaluation, NOT a live forecast.",
                  "Reading the smoke warning", NoArgs, smoke_warning, _no_params),
-        ToolSpec("get_tree_air_benefit", "PM2.5 removed by campus trees and by the planting plan (model B3): dry-deposition estimate with a low-central-high range. An estimate, not a measurement.",
-                 "Estimating the trees' air benefit", NoArgs, tree_air_benefit, _no_params),
+        ToolSpec("get_tree_air_benefit", "PM2.5 deposited on campus trees and on a planting plan's new canopy (model B3): conditional dry-deposition estimate with a low-central-high range, from the trees the plan actually allocates. Optional trees (one of the precomputed budgets; default the default plan). An estimate, not a measurement or a guaranteed change in ambient PM2.5.",
+                 "Estimating the trees' air benefit", PlanArgs, tree_air_benefit,
+                 lambda _: {"type": "object", "properties": {"trees": {"type": "integer", "description": "Number of trees in the plan, e.g. 50, 100, 200, 500 or 1000."}}}),
         ToolSpec("get_spatial_cell_details", "Indicators of one 50 m grid cell (NDVI, NDBI, NDWI, land cover, plantable potential, NDVI change), its parent zone and its priority score and rank if it is scored.",
                  "Fetching 50 m cell details", CellArgs, cell_details,
                  lambda _: {"type": "object", "properties": {"cell_id": {"type": "string", "description": "Cell ID such as C_12612,67168."}}, "required": ["cell_id"]}),
@@ -1024,5 +1227,7 @@ def run_tool(name: str, raw_args: Any, snapshot: AnalysisSnapshot) -> tuple[Tool
         result = spec.handler(snapshot, args)
     except ToolInputError as exc:
         return None, {"error": str(exc)}
+    if result.grounded:
+        result.payload = {"verified_facts": gr.public_facts(result.grounded), **result.payload}
     result.payload = _bounded(result.payload)
     return result, result.payload

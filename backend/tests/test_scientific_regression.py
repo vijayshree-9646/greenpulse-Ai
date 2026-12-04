@@ -341,4 +341,36 @@ def test_pipeline_plots_headless():
     plt.close("all")
 
 
+def test_mcp_tool_failure_returns_a_clean_error(monkeypatch):
+    from app import engine, mcp_server
+
+    def broken(*_args, **_kwargs):
+        raise engine.EngineUnavailable("integrity check failed")
+
+    monkeypatch.setattr(mcp_server, "run_tool", broken)
+    monkeypatch.setattr(mcp_server, "AnalysisSnapshot", lambda: None)
+    result = mcp_server.execute("get_zone_rankings", {})
+    assert result.is_error
+    assert "Decision engine unavailable" in result.content[0].text and "Traceback" not in result.content[0].text
+
+    def crash(*_args, **_kwargs):
+        raise RuntimeError("secret path C:/x")
+
+    monkeypatch.setattr(mcp_server, "run_tool", crash)
+    result = mcp_server.execute("get_zone_rankings", {})
+    assert result.is_error and "secret" not in result.content[0].text
+
+
 # ---------------------------------------------------------------- copilot answer checks
+
+
+def test_answer_checker_reads_thousands_separators():
+    from app.ai.verify import extract_figures, verify_figures
+
+    # Seen in a live answer: "5,310.6 compared to 5,043" was checked as "310.6" and "043".
+    assert extract_figures("an objective of 5,310.6 compared to the greedy 5,043") == ["5310.6", "5043"]
+    assert extract_figures("Indian grouping: 1,00,000 trees") == ["100000"]
+    assert extract_figures("budgets of 50, 100 and 200 trees") == ["50", "100", "200"]
+    assert extract_figures("cell C_12636,67180 has priority 86.2") == ["86.2"]
+    result = verify_figures("objective 5,310.6 vs greedy 5,043", [{"milp_objective": 5310.58458, "greedy": 5043.00887}])
+    assert result == {"status": "verified", "checked": 2, "unverified": []}

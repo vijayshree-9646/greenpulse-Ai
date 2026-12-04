@@ -69,9 +69,17 @@ class ToolTrace(BaseModel):
 
 
 class Verification(BaseModel):
-    status: Literal["verified", "unverified_figures", "no_figures"]
+    # verified: every figure grounded or found in the evidence; corrected: the first draft had problems and one
+    # bounded rewrite fixed them; suppressed: statements that still did not match were removed and replaced by facts
+    # straight from the data; unverified_figures: legacy status (figures not found), kept for older clients.
+    status: Literal["verified", "corrected", "suppressed", "unverified_figures", "no_figures"]
     checked: int
     unverified: list[str]
+    grounded: int = 0
+    problems: list[dict[str, Any]] = Field(default_factory=list, max_length=12)
+    correction: dict[str, Any] | None = None
+    removed: list[str] = Field(default_factory=list, max_length=12)
+    run_ids: list[str] = Field(default_factory=list)
 
 
 class ChatResponse(BaseModel):

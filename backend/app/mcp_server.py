@@ -30,6 +30,7 @@ from mcp.server.stdio import stdio_server
 
 from . import config
 from .ai.tools import TOOLS, AnalysisSnapshot, run_tool
+from .engine import EngineUnavailable
 
 logger = logging.getLogger("greenpulse.mcp")
 
@@ -41,9 +42,9 @@ INSTRUCTIONS = (
     "the area-weighted mean of their cells; get_ml_results gives the model cards and get_planting_plan the optimised "
     "plans (decision support for ground review). PM2.5/PM10 'now' values are Open-Meteo/CAMS modelled regional estimates, "
     "not campus sensor readings and not an official AQI. Air-quality models trained on Punjab reference monitors explain "
-    "daily PM2.5 and the crop-fire share (get_air_quality_drivers), the 2018-2026 fire trend (get_fire_trend), a "
-    "next-day warning tested on past data, not a live forecast (get_smoke_warning) and PM2.5 removed by trees, an "
-    "estimate (get_tree_air_benefit). Air quality never affects priority. Sentinel-2 and Landsat histories are "
+    "daily PM2.5 and the model's sensitivity to fire inputs, not measured apportionment (get_air_quality_drivers), the "
+    "2018-2026 fire trend (get_fire_trend), a historical next-day exceedance evaluation, not a live forecast "
+    "(get_smoke_warning) and conditional PM2.5 deposition on a plan's trees (get_tree_air_benefit). Air quality never affects priority. Sentinel-2 and Landsat histories are "
     "separate datasets. Scenario results are hypothetical. "
     "Every tool result includes its sources under 'evidence'."
 )
@@ -75,8 +76,8 @@ def execute(name: str, arguments: dict[str, Any] | None) -> types.CallToolResult
     """Run one registry tool. Invalid input and missing data come back as an MCP tool error."""
     try:
         result, payload = run_tool(name, arguments or {}, AnalysisSnapshot())
-    except DataValidationError as exc:
-        payload, result = {"error": f"Dataset validation failed: {exc}"}, None
+    except EngineUnavailable as exc:  # saved ML run missing or failing its integrity checks
+        payload, result = {"error": f"Decision engine unavailable: {exc}"}, None
     except Exception:  # never leak a traceback to the client
         logger.exception("MCP tool %s failed", name)
         payload, result = {"error": "The project data needed for this tool could not be read."}, None

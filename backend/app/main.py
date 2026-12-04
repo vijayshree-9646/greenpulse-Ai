@@ -23,6 +23,7 @@ from .data_loader import (
 )
 from .external_apis import get_environment_data, get_recent_open_meteo
 from .ml_routes import router as ml_router
+from .security import LocalOnlyMiddleware
 from .schemas import HealthResponse, StatusResponse
 from .spatial import cell_feature_collection, cell_history_records, spatial_summary
 
@@ -46,6 +47,8 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+# Outermost: refuse non-local Host headers and state-changing requests from other web pages (not authentication).
+app.add_middleware(LocalOnlyMiddleware)
 app.include_router(ai_router)
 # Model cards, figures and raw ML outputs of the offline pipeline (backend/ml).
 app.include_router(ml_router)

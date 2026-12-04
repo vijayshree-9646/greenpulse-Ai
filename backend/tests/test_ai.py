@@ -292,9 +292,10 @@ def test_air_quality_model_tools_read_the_saved_results(client, ai):
     assert trend["finding"].startswith("Fewer crop fires have not meant cleaner")
     assert trend["mann_kendall_and_sen_slope"]["fires_200km"]["mann_kendall_p"] == saved["b4_fire_trend"]["trends_2018_2026"]["fires_200km"]["mann_kendall_p"]
     warning = sent["get_smoke_warning"]
-    assert warning["data_mode"].startswith("NOT a live forecast") and len(warning["stations"]) == 4
+    assert warning["data_mode"].startswith("HISTORICAL EVALUATION, not a live forecast") and len(warning["latest_pair_per_station"]) == 4
+    assert all("(historical)" in row["date_label"] for row in warning["latest_pair_per_station"])
     trees = sent["get_tree_air_benefit"]
-    assert trees["level"].startswith("Physical ESTIMATE")
+    assert trees["level"].startswith("Conditional physical ESTIMATE") and "not a guaranteed change" in trees["level"]
     assert trees["pm25_removed_by_campus_trees_kg_per_year"]["low"] < trees["pm25_removed_by_campus_trees_kg_per_year"]["high"]
     assert {"air-drivers", "air-fire-trend", "air-warning", "air-trees"} <= {item["id"] for item in body["evidence"]}
 
@@ -458,11 +459,14 @@ def test_scenario_with_official_weights_reproduces_the_official_ranking(data_dir
 
 def test_figures_not_in_the_evidence_are_flagged(client, ai):
     rows = official(client)
-    ai(call_response(("get_zone_rankings", {})),
-       text_response(f"Z01 scores {rows['Z01']['mean_priority']:.2f}; Z05 would reach 71.20 next year and NDVI is 0.912."))
+    bad = f"Z01 scores {rows['Z01']['mean_priority']:.2f}; Z05 would reach 71.20 next year and NDVI is 0.912."
+    fake = ai(call_response(("get_zone_rankings", {})), text_response(bad), text_response(bad))  # the one correction repeats them
     body = ask(client).json()
-    assert body["verification"]["status"] == "unverified_figures"
+    assert len(fake.requests) == 3
+    assert body["verification"]["status"] == "suppressed"
     assert body["verification"]["unverified"] == ["71.20", "0.912"]
+    assert "71.20" not in body["answer"] and "0.912" not in body["answer"]
+    assert f"{rows['Z01']['mean_priority']:.2f}" in body["answer"]          # replaced by the figures straight from the data
 
 
 def test_links_urls_and_bad_follow_ups_are_removed(client, ai):
@@ -726,7 +730,8 @@ def test_cancel_endpoint_stops_a_running_request_and_progress_is_real(data_dirs,
 
         ai(call_response(("get_zone_rankings", {})), blocking)
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        # The API answers only local host names (app/security.py); the test process also allows "testserver".
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
             chat = asyncio.create_task(http.post("/api/ai/chat", json={"message": "Which zone?", "request_id": "req-cancel-0001"}))
             await asyncio.wait_for(started.wait(), 10)
             progress = (await http.get("/api/ai/chat/req-cancel-0001/progress")).json()

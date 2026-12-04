@@ -189,6 +189,25 @@ def test_b3_is_identical_on_every_surface():
 
 
 @needs_run
+def test_b3_is_identical_for_the_copilot_and_the_mcp_server():
+    """The figures Gemini and MCP clients receive, and the grounded facts the answer is checked against, equal the API's."""
+    from app import mcp_server
+    from app.ai.tools import AnalysisSnapshot, run_tool
+
+    api = TestClient(app)
+    for budget in engine.plan_budgets():
+        expected = api.get("/api/plan", params={"trees": budget}).json()["air_benefit"]["removal_kg_per_year"]
+        _, plan_payload = run_tool("get_planting_plan", {"trees": budget}, AnalysisSnapshot(lambda: {}))
+        _, trees_payload = run_tool("get_tree_air_benefit", {"trees": budget}, AnalysisSnapshot(lambda: {}))
+        assert plan_payload["air_benefit_kg_per_year"] == expected
+        mcp = mcp_server.execute("get_planting_plan", {"trees": budget}).structured_content["data"]
+        assert mcp["air_benefit_kg_per_year"] == expected
+        for payload in (plan_payload, trees_payload):
+            facts = {row[1]: row[2] for row in payload["verified_facts"]["rows"] if row[0] == f"b3.plan_removal_kg_per_year@{budget}"}
+            assert facts == {f"{budget}-tree plan, {level}": round(expected[level], 1) for level in ("low", "central", "high")}
+
+
+@needs_run
 def test_trees_endpoint_validates_the_budget():
     api = TestClient(app)
     body = api.get("/api/air/trees", params={"trees": 100}).json()
@@ -414,3 +433,35 @@ def test_every_surface_reports_the_fair_gain():
 
 
 # ---------------------------------------------------------------- Copilot tools
+
+
+@needs_run
+def test_tree_tool_follows_the_budget_and_rejects_unsupported_ones():
+    from app.ai.tools import TOOLS, AnalysisSnapshot, run_tool
+
+    assert len(TOOLS) == 17
+    snapshot = AnalysisSnapshot(environment_loader=lambda: {})
+    result, payload = run_tool("get_tree_air_benefit", {"trees": 100}, snapshot)
+    assert result is not None and "error" not in payload
+    text = json.dumps(payload)
+    expected = air.tree_benefit(100)["removal_kg_per_year"]["central"]
+    assert str(expected) in text
+    _, bad = run_tool("get_tree_air_benefit", {"trees": 7}, snapshot)
+    assert "No precomputed plan for 7 trees" in bad["error"]
+
+
+@needs_run
+def test_planting_tool_pairs_each_gain_with_its_baseline():
+    """A live answer once swapped the two greedy percentages; each gain now travels with its baseline's name."""
+    from app.ai.tools import AnalysisSnapshot, run_tool
+
+    _, payload = run_tool("get_planting_plan", {"trees": 100}, AnalysisSnapshot(environment_loader=lambda: {}))
+    fair = planting_eval.for_budget(100)
+    rows = {row["baseline"]: row["optimiser_gain_pct"] for row in payload["optimiser_vs_baselines_same_constraints"]}
+    assert rows["greedy: highest priority first"] == round(fair["milp_gain_over_greedy_priority_constrained_pct"], 1)
+    assert rows["greedy: highest benefit per tree first"] == round(fair["milp_gain_over_greedy_benefit_constrained_pct"], 1)
+    assert rows["random site order (mean of 200 runs)"] == round(fair["milp_gain_over_random_constrained_pct"], 1)
+    assert payload["optimiser_never_below_a_feasible_baseline"] is True
+    assert "not a fair comparison" in payload["fair_comparison_note"]
+    _, trend = run_tool("get_fire_trend", {}, AnalysisSnapshot(environment_loader=lambda: {}))
+    assert trend["sen_slope_units"]["observed_pm25"] == "µg/m³ per year"

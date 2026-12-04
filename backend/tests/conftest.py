@@ -1,4 +1,9 @@
+import os
 import shutil
+
+# FastAPI's TestClient sends "Host: testserver"; allow it for the test process only (read when app.config loads).
+os.environ.setdefault("GREENPULSE_ALLOWED_HOSTS", "localhost,127.0.0.1,::1,testserver")
+
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 

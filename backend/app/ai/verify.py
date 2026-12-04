@@ -28,6 +28,12 @@ STRIP_PATTERNS = [
     re.compile(r"\b[A-Za-z]+\d+[A-Za-z\d]*\b"),                        # IDs such as Z01
 ]
 NUMBER = re.compile(r"(?<![\w.])([-−+]?)(\d+(?:\.\d+)?)(?![\w.]\d)")
+# Thousands separators, Western (5,310.6) or Indian (1,00,000). "50, 100" (comma and space) is a list.
+GROUPED = re.compile(r"(?<![\d,.])\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?(?![\d,])")
+
+
+def _ungroup(text: str) -> str:
+    return GROUPED.sub(lambda match: match.group(0).replace(",", ""), text)
 
 
 def _flatten(value: Any, out: list[float]) -> None:
@@ -43,7 +49,7 @@ def _flatten(value: Any, out: list[float]) -> None:
         for item in value:
             _flatten(item, out)
     elif isinstance(value, str):
-        for match in NUMBER.finditer(value):
+        for match in NUMBER.finditer(_ungroup(value)):
             out.append(float(match.group(2)))
 
 
@@ -51,6 +57,7 @@ def extract_figures(text: str) -> list[str]:
     cleaned = text
     for pattern in STRIP_PATTERNS:
         cleaned = pattern.sub(" ", cleaned)
+    cleaned = _ungroup(cleaned)  # after cell IDs (C_12636,67180) are gone
     figures = []
     for match in NUMBER.finditer(cleaned):
         literal = match.group(2)
