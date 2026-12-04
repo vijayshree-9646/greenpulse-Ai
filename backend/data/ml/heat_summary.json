@@ -32,9 +32,9 @@
         "r2": 0.672776
       },
       "xgboost": {
-        "mae": 0.824865,
-        "rmse": 1.06317,
-        "r2": 0.682307
+        "mae": 0.824809,
+        "rmse": 1.06347,
+        "r2": 0.682273
       },
       "mean_baseline": {
         "mae": 1.4176,
@@ -51,57 +51,57 @@
     "best_model_explanation": {
       "permutation_importance_mae": {
         "ndbi": {
-          "mean": 0.668591,
-          "std": 0.0213296
+          "mean": 0.588369,
+          "std": 0.0193875
         },
         "dw_bare": {
-          "mean": 0.15623,
-          "std": 0.00858738
-        },
-        "dw_crops": {
-          "mean": 0.110514,
-          "std": 0.00737203
-        },
-        "ndvi": {
-          "mean": 0.0917882,
-          "std": 0.00408492
+          "mean": 0.154814,
+          "std": 0.00761796
         },
         "mndwi": {
-          "mean": 0.0901914,
-          "std": 0.00780371
+          "mean": 0.093252,
+          "std": 0.00816445
         },
-        "dw_grass": {
-          "mean": 0.0795531,
-          "std": 0.00582743
+        "ndvi": {
+          "mean": 0.0932354,
+          "std": 0.00613395
+        },
+        "dw_crops": {
+          "mean": 0.0899777,
+          "std": 0.00671147
         },
         "dw_trees": {
-          "mean": 0.0788964,
-          "std": 0.00412346
+          "mean": 0.0820972,
+          "std": 0.00503033
+        },
+        "dw_grass": {
+          "mean": 0.0645635,
+          "std": 0.00459409
         },
         "dw_water": {
-          "mean": 0.0613108,
-          "std": 0.00321623
+          "mean": 0.0622804,
+          "std": 0.00321829
         },
         "elevation_m": {
-          "mean": 0.0489277,
-          "std": 0.00370727
+          "mean": 0.0467721,
+          "std": 0.00361966
         },
         "dw_built": {
-          "mean": 0.0398976,
-          "std": 0.00344271
+          "mean": 0.0465418,
+          "std": 0.00367482
         }
       },
       "shap_mean_abs": {
-        "ndbi": 0.84215,
-        "dw_bare": 0.322338,
-        "mndwi": 0.202482,
-        "ndvi": 0.152173,
-        "dw_grass": 0.148028,
-        "dw_crops": 0.144384,
-        "elevation_m": 0.140164,
-        "dw_trees": 0.106643,
-        "dw_water": 0.0836639,
-        "dw_built": 0.0608959
+        "ndbi": 0.758612,
+        "dw_bare": 0.30971,
+        "mndwi": 0.211428,
+        "ndvi": 0.151507,
+        "elevation_m": 0.146646,
+        "dw_grass": 0.137263,
+        "dw_crops": 0.134405,
+        "dw_trees": 0.118168,
+        "dw_water": 0.0875984,
+        "dw_built": 0.0638265
       },
       "shap_figure": "14_heat_shap_city.png"
     },
@@ -130,7 +130,7 @@
       "note": "Total association: greener places are also less built-up, so this includes the built-up effect."
     },
     "ndvi_ndbi_correlation": -0.910991,
-    "model_based_cooling_c_per_0_1_ndvi": 0.0627344,
+    "model_based_cooling_c_per_0_1_ndvi": 0.0071866,
     "caveat": "Associational, not causal. NDVI and NDBI are correlated, so 'NDVI +0.1 with NDBI fixed' is a model scenario."
   },
   "campus_cells": {

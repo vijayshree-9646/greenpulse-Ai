@@ -7,6 +7,14 @@ Outputs: `backend/data/ml/` (CSV + JSON + `figures/`). Tests: `pytest tests/test
 The official rule-based zone score (`backend/app`) is unchanged. Everything
 here is an offline, reproducible analysis layer.
 
+> **Historical record.** This log was written as the modules were built (27 Nov – 4 Dec 2026). Values are those of the
+> run current at the time of each section. The app now serves the run activated on 4 Dec 2026 (Part A
+> `A-20261204T044447Z-7bb94a65f7`, Part B `B-20261204T044451Z-1ed51c75cc`). That run changes no ranking, plan or map,
+> but it corrects the B2 split (232 holdout pairs, not 228), the land-cover model selection (random forest, chosen on
+> training data only), the forecast spatial holdout and the leave-stations-out climatology baseline. Current values and
+> the old-to-new comparison are in [`RUN_ACTIVATION_2026-12-04.md`](RUN_ACTIVATION_2026-12-04.md) and on the Models &
+> Validation page. Where a value below was superseded, it is marked.
+
 ## M0 — Data audit
 
 | Check | Result | Action |
@@ -257,7 +265,7 @@ NDVI, radar statistics, texture, ~30 m neighbourhood context). Test points =
 | **Earth Engine gradient boosting** | **0.802** | **0.852** | **0.814** |
 | Earth Engine random forest | 0.774 | 0.831 | 0.787 |
 | Python XGBoost (Colab run) | 0.794 | 0.848 | — |
-| Python gradient boosting (retrained locally) | 0.786 | 0.835 | 0.794 |
+| Python gradient boosting (retrained locally; selected in this run on the test points, *superseded: the active run selects random forest by training-only CV*) | 0.786 | 0.835 | 0.794 |
 | Python logistic regression (baseline) | 0.819 | 0.860 | 0.824 |
 | ESA WorldCover | — | 0.704 | 0.622 |
 | Google Dynamic World | — | 0.650 | 0.556 |
@@ -343,8 +351,9 @@ one whole year out** (each year predicted by a model trained on the other eight)
 | Monthly average | 0.75 | 0.50 | 0.38 | 0.27 |
 | CAMS next-day value (2022–26) | — | 0.57 | 0.62 | 0.48 |
 
-- Oct–Nov 2026 forward test (228 pairs, 55 % unhealthy): gradient boosting F1 0.88,
-  AUC 0.93, hit rate 0.90; persistence F1 0.89; CAMS F1 0.73 with 36 % false alarms.
+- Oct–Nov 2026 forward test (228 pairs, 55 % unhealthy; *superseded: the active run splits by target date and has
+  232 pairs, 54 % unhealthy, gradient boosting F1 0.88, AUC 0.94, logistic regression F1 0.90, persistence F1 0.89,
+  CAMS F1 0.72*): gradient boosting F1 0.88, AUC 0.93, hit rate 0.90; persistence F1 0.89; CAMS F1 0.73 with 36 % false alarms.
 - The model matches persistence on yes/no calls, adds a calibrated probability
   (Brier 0.10) and clearly beats the global CAMS forecast.
 - Trained with observed next-day weather; live use relies on forecasts.

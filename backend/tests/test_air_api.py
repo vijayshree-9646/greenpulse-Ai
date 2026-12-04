@@ -64,18 +64,39 @@ def test_burn_seasons_and_trend(api, saved):
     assert body["stations"] == ["Khanna", "Patiala", "Ludhiana", "Mandi Gobindgarh"]
 
 
-def test_warning_is_the_latest_day_not_a_live_forecast(api):
+def test_warning_is_a_historical_evaluation_not_a_live_forecast(api):
     body = api.get("/api/air/warning").json()
+    assert body["kind"] == "historical_evaluation"
     assert len(body["stations"]) == 4
     frame = pd.read_csv(ml_results.ML_DIR / "air_warning_holdout_2026.csv")
     latest = frame["date"].max()
     for row in body["stations"]:
-        assert row["date"] == latest
-        assert row["date_label"].startswith("latest day in the dataset (")
+        assert row["date"] == row["issue_date"] == latest
+        # Target = issue + 1 day, and the label says it is historical, never "tomorrow".
+        assert pd.Timestamp(row["target_date"]) - pd.Timestamp(row["issue_date"]) == pd.Timedelta(days=1)
+        assert row["date_label"].startswith("issued ") and row["date_label"].endswith("(historical)")
+        assert "tomorrow" not in row["date_label"].lower()
         assert 0 <= row["probability_unhealthy_next_day"] <= 1
         assert row["likely_unhealthy"] == (row["probability_unhealthy_next_day"] >= 0.5)
-    assert "Not a live forecast" in body["note"]
-    assert [m["label"] for m in body["skill"]["all_years"]] == ["Model", "Same as today", "CAMS next day"]
+        assert row["outcome"] in {"hit", "miss", "false alarm", "correct no"}
+    assert body["note"].startswith("Not a live forecast")
+    assert [m["label"] for m in body["skill"]["all_years"]] == [
+        "Gradient boosting", "Logistic regression", "Same as today", "Monthly climatology", "CAMS next day"]
+    for row in body["skill"]["oct_nov_2026"]:
+        assert {"precision", "recall", "f1", "false_alarm_ratio", "days"} <= set(row)
+        assert (row["auc"] is None) == (not row["probabilistic"])
+
+
+def test_warning_evaluation_counts_match_the_saved_pairs(api):
+    body = api.get("/api/air/warning").json()
+    frame = pd.read_csv(ml_results.ML_DIR / "air_warning_holdout_2026.csv")
+    assert sum(sum(block["counts"].values()) for block in body["evaluation"]) == len(frame)
+    for block in body["evaluation"]:
+        for day in block["days"]:
+            assert pd.Timestamp(day["target_date"]) - pd.Timestamp(day["issue_date"]) == pd.Timedelta(days=1)
+            said, was = day["predicted_exceedance"], day["observed_exceedance"]
+            expected = {(True, True): "hit", (False, True): "miss", (True, False): "false alarm", (False, False): "correct no"}[(said, was)]
+            assert day["outcome"] == expected
 
 
 def test_not_run_when_results_are_missing(api, tmp_path, monkeypatch):

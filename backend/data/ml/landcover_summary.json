@@ -143,7 +143,27 @@
         ]
       ],
       "spatial_block_cv_accuracy_mean": 0.794301,
-      "spatial_block_cv_accuracy_std": 0.0489437
+      "spatial_block_cv_accuracy_std": 0.0489437,
+      "spatial_block_cv_uses_test_samples": true,
+      "train_spatial_cv": {
+        "macro_f1_folds": [
+          0.683813,
+          0.720556,
+          0.831946,
+          0.701894,
+          0.722027
+        ],
+        "macro_f1_mean": 0.732047,
+        "macro_f1_std": 0.0518614,
+        "accuracy_folds": [
+          0.786408,
+          0.68932,
+          0.825243,
+          0.796117,
+          0.786408
+        ],
+        "accuracy_mean": 0.776699
+      }
     },
     "random_forest": {
       "test_overall_accuracy": 0.773663,
@@ -226,7 +246,27 @@
         ]
       ],
       "spatial_block_cv_accuracy_mean": 0.791696,
-      "spatial_block_cv_accuracy_std": 0.0749164
+      "spatial_block_cv_accuracy_std": 0.0749164,
+      "spatial_block_cv_uses_test_samples": true,
+      "train_spatial_cv": {
+        "macro_f1_folds": [
+          0.799754,
+          0.754165,
+          0.850408,
+          0.790129,
+          0.733775
+        ],
+        "macro_f1_mean": 0.785646,
+        "macro_f1_std": 0.0402365,
+        "accuracy_folds": [
+          0.834951,
+          0.708738,
+          0.854369,
+          0.883495,
+          0.796117
+        ],
+        "accuracy_mean": 0.815534
+      }
     },
     "hist_gradient_boosting": {
       "test_overall_accuracy": 0.786008,
@@ -309,21 +349,41 @@
         ]
       ],
       "spatial_block_cv_accuracy_mean": 0.802205,
-      "spatial_block_cv_accuracy_std": 0.0442767
+      "spatial_block_cv_accuracy_std": 0.0442767,
+      "spatial_block_cv_uses_test_samples": true,
+      "train_spatial_cv": {
+        "macro_f1_folds": [
+          0.72323,
+          0.760365,
+          0.849197,
+          0.750662,
+          0.72724
+        ],
+        "macro_f1_mean": 0.762139,
+        "macro_f1_std": 0.0457073,
+        "accuracy_folds": [
+          0.805825,
+          0.718447,
+          0.84466,
+          0.815534,
+          0.796117
+        ],
+        "accuracy_mean": 0.796117
+      }
     },
     "xgboost": {
-      "test_overall_accuracy": 0.794239,
-      "test_overall_accuracy_merged6": 0.847737,
-      "test_kappa_merged6": 0.80906,
-      "test_kappa": 0.747925,
-      "test_macro_f1": 0.766922,
+      "test_overall_accuracy": 0.798354,
+      "test_overall_accuracy_merged6": 0.843621,
+      "test_kappa_merged6": 0.804261,
+      "test_kappa": 0.753284,
+      "test_macro_f1": 0.780735,
       "test_f1_per_class": {
-        "tree": 0.941176,
-        "grass": 0.736842,
-        "crop": 0.816667,
-        "built": 0.64,
-        "road": 0.590909,
-        "bare": 0.642857,
+        "tree": 0.949153,
+        "grass": 0.729167,
+        "crop": 0.789916,
+        "built": 0.693878,
+        "road": 0.636364,
+        "bare": 0.666667,
         "water": 1.0
       },
       "confusion_matrix": [
@@ -337,48 +397,48 @@
           0
         ],
         [
-          3,
+          2,
           35,
-          12,
-          1,
-          2,
-          1,
-          0
-        ],
-        [
-          2,
-          5,
-          49,
-          0,
-          0,
-          3,
-          0
-        ],
-        [
-          0,
-          0,
-          0,
-          16,
-          4,
-          3,
-          0
-        ],
-        [
-          2,
-          0,
-          0,
-          9,
           13,
           1,
+          2,
+          1,
+          0
+        ],
+        [
+          2,
+          6,
+          47,
+          0,
+          0,
+          4,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          17,
+          3,
+          3,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          8,
+          14,
+          1,
           0
         ],
         [
           0,
           1,
           0,
-          1,
           0,
-          9,
+          0,
+          10,
           0
         ],
         [
@@ -391,51 +451,206 @@
           15
         ]
       ],
-      "spatial_block_cv_accuracy_mean": 0.800871,
-      "spatial_block_cv_accuracy_std": 0.0412115
+      "spatial_block_cv_accuracy_mean": 0.807476,
+      "spatial_block_cv_accuracy_std": 0.0430168,
+      "spatial_block_cv_uses_test_samples": true,
+      "train_spatial_cv": {
+        "macro_f1_folds": [
+          0.763867,
+          0.749238,
+          0.824528,
+          0.756504,
+          0.71076
+        ],
+        "macro_f1_mean": 0.760979,
+        "macro_f1_std": 0.0366788,
+        "accuracy_folds": [
+          0.825243,
+          0.699029,
+          0.825243,
+          0.84466,
+          0.776699
+        ],
+        "accuracy_mean": 0.794175
+      }
     }
   },
-  "best_model": "hist_gradient_boosting",
-  "best_model_permutation_importance": {
-    "NDVI_amp": 0.102469,
-    "NDVI_monsoon": 0.0576132,
-    "NDBI_p90": 0.0473251,
-    "VH": 0.0374486,
-    "MNDWI_p50": 0.0201646,
-    "NDVI_ctx_std": 0.0127572,
-    "NDVI_p90": 0.0106996,
-    "B2": 0.0102881,
-    "B8_ent": 0.0102881,
-    "NDVI_p50": 0.00987654,
-    "B8_var": 0.0090535,
-    "NDBI_p10": 0.0090535,
-    "NDBI_ctx_mean": 0.0090535,
-    "B11": 0.00864198,
-    "VV_p90": 0.00864198,
-    "B7": 0.00823045,
-    "NDVI_ctx_mean": 0.00781893,
-    "B12": 0.00658436,
-    "NDVI_summer": 0.00617284,
-    "MNDWI": 0.00576132,
-    "EVI": 0.00534979,
-    "B5": 0.00288066,
-    "B8": 0.00288066,
-    "B4": 0.00164609,
-    "NDBI": 0.00164609,
-    "SAVI": 0.00164609,
-    "NDBI_p50": 0.00164609,
-    "B6": 0.000411523,
-    "NDVI": -1.11022e-17,
-    "B8_contrast": -0.000411523,
-    "NDVI_p10": -0.000411523,
-    "VV_ctx_mean": -0.00164609,
-    "B8A": -0.00246914,
-    "MNDWI_p90": -0.00246914,
-    "VH_minus_VV": -0.00452675,
-    "VV_std": -0.00493827,
-    "B3": -0.00658436,
-    "VV": -0.0135802
+  "best_model": "random_forest",
+  "model_selection": {
+    "rule": "highest mean macro-F1 in spatial grouped cross-validation on the training samples only (all candidates, incl. logistic regression)",
+    "selected": "random_forest",
+    "folds": 5,
+    "groups": "block_id (spatial blocks)",
+    "candidates": [
+      "logistic_regression_baseline",
+      "random_forest",
+      "hist_gradient_boosting",
+      "xgboost"
+    ],
+    "fold_scores": {
+      "logistic_regression_baseline": {
+        "macro_f1_folds": [
+          0.683813,
+          0.720556,
+          0.831946,
+          0.701894,
+          0.722027
+        ],
+        "macro_f1_mean": 0.732047,
+        "macro_f1_std": 0.0518614,
+        "accuracy_folds": [
+          0.786408,
+          0.68932,
+          0.825243,
+          0.796117,
+          0.786408
+        ],
+        "accuracy_mean": 0.776699
+      },
+      "random_forest": {
+        "macro_f1_folds": [
+          0.799754,
+          0.754165,
+          0.850408,
+          0.790129,
+          0.733775
+        ],
+        "macro_f1_mean": 0.785646,
+        "macro_f1_std": 0.0402365,
+        "accuracy_folds": [
+          0.834951,
+          0.708738,
+          0.854369,
+          0.883495,
+          0.796117
+        ],
+        "accuracy_mean": 0.815534
+      },
+      "hist_gradient_boosting": {
+        "macro_f1_folds": [
+          0.72323,
+          0.760365,
+          0.849197,
+          0.750662,
+          0.72724
+        ],
+        "macro_f1_mean": 0.762139,
+        "macro_f1_std": 0.0457073,
+        "accuracy_folds": [
+          0.805825,
+          0.718447,
+          0.84466,
+          0.815534,
+          0.796117
+        ],
+        "accuracy_mean": 0.796117
+      },
+      "xgboost": {
+        "macro_f1_folds": [
+          0.763867,
+          0.749238,
+          0.824528,
+          0.756504,
+          0.71076
+        ],
+        "macro_f1_mean": 0.760979,
+        "macro_f1_std": 0.0366788,
+        "accuracy_folds": [
+          0.825243,
+          0.699029,
+          0.825243,
+          0.84466,
+          0.776699
+        ],
+        "accuracy_mean": 0.794175
+      }
+    },
+    "holdout_previously_inspected": true,
+    "holdout_note": "The 243 test points were already used to choose a model in earlier runs, so the test score of the selected model is a re-used holdout, not a new untouched test.",
+    "legacy_selection_by_test_macro_f1": "xgboost"
   },
+  "cell_predictions_source": "Earth Engine random forest (gee/01_landcover_classifier.js, export gp_cells_landcover_rf_*.csv); the Python models above are evaluated on sample points only and are not applied to the cells.",
+  "best_model_permutation_importance": {
+    "NDVI_amp": 0.00946502,
+    "NDVI_monsoon": 0.0090535,
+    "NDBI_p10": 0.00411523,
+    "B8_var": 0.00411523,
+    "NDBI_p90": 0.00329218,
+    "NDBI_p50": 0.00288066,
+    "B2": 0.00246914,
+    "VH_minus_VV": 0.00246914,
+    "NDVI_p10": 0.00205761,
+    "B3": 0.000411523,
+    "NDVI_p50": 1.11022e-17,
+    "NDBI": -0.000411523,
+    "B6": -0.000411523,
+    "B8_contrast": -0.000411523,
+    "B8_ent": -0.000823045,
+    "MNDWI": -0.00123457,
+    "VV_p90": -0.00123457,
+    "B8": -0.00123457,
+    "VV_std": -0.00164609,
+    "VH": -0.00205761,
+    "B11": -0.00205761,
+    "MNDWI_p90": -0.00205761,
+    "NDVI_summer": -0.00205761,
+    "NDBI_ctx_mean": -0.00205761,
+    "B4": -0.00246914,
+    "B5": -0.0037037,
+    "EVI": -0.0037037,
+    "SAVI": -0.0037037,
+    "NDVI_p90": -0.00411523,
+    "B8A": -0.00411523,
+    "NDVI_ctx_mean": -0.00534979,
+    "NDVI_ctx_std": -0.00534979,
+    "B7": -0.00576132,
+    "MNDWI_p50": -0.00576132,
+    "VV": -0.00658436,
+    "B12": -0.00699588,
+    "NDVI": -0.00823045,
+    "VV_ctx_mean": -0.0090535
+  },
+  "shap_mean_abs": {
+    "NDVI_monsoon": 0.0317577,
+    "VH": 0.0237022,
+    "NDVI_p90": 0.0203221,
+    "NDVI_p10": 0.0167178,
+    "VV": 0.0164385,
+    "NDVI_amp": 0.0156221,
+    "B4": 0.014381,
+    "B3": 0.0135671,
+    "VV_ctx_mean": 0.0121805,
+    "B12": 0.011413,
+    "B11": 0.0111553,
+    "B5": 0.00914469,
+    "NDVI_p50": 0.00788356,
+    "B2": 0.0078387,
+    "EVI": 0.00688847,
+    "VV_p90": 0.00687359,
+    "SAVI": 0.00668567,
+    "MNDWI_p50": 0.00635332,
+    "NDBI_p90": 0.00607587,
+    "B8": 0.00576482,
+    "NDVI": 0.00569053,
+    "NDBI_p10": 0.00565529,
+    "MNDWI_p90": 0.00497484,
+    "B6": 0.0046989,
+    "B8_contrast": 0.00467333,
+    "B8A": 0.00457796,
+    "B7": 0.0044274,
+    "MNDWI": 0.00425637,
+    "B8_var": 0.00397661,
+    "NDVI_summer": 0.00292388,
+    "NDVI_ctx_mean": 0.00270351,
+    "NDVI_ctx_std": 0.0018595,
+    "VH_minus_VV": 0.00182562,
+    "NDBI": 0.0018189,
+    "NDBI_ctx_mean": 0.00163961,
+    "NDBI_p50": 0.00138947,
+    "VV_std": 0.0010484,
+    "B8_ent": 0.00071187
+  },
+  "shap_figure": "19_landcover_shap.png",
   "earth_engine_metrics": [
     {
       "class_order": "tree,grass,crop,built,road,bare,water",

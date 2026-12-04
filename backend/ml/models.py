@@ -31,6 +31,29 @@ except Exception:  # pragma: no cover
     HAS_SHAP = False
 
 
+def headless_pyplot():
+    """matplotlib.pyplot on a file-only backend (see ml/__init__.py), even if matplotlib was imported first."""
+    import matplotlib
+
+    if "agg" not in str(matplotlib.get_backend()).lower():
+        matplotlib.use("Agg", force=True)
+    import matplotlib.pyplot as plt
+
+    return plt
+
+
+def optional_versions() -> dict[str, str | None]:
+    """Versions of the optional model libraries (None = not installed, so that family was skipped)."""
+    out: dict[str, str | None] = {}
+    for name in ("xgboost", "shap", "matplotlib"):
+        try:
+            module = __import__(name)
+            out[name] = str(getattr(module, "__version__", "unknown"))
+        except Exception:  # pragma: no cover - depends on environment
+            out[name] = None
+    return out
+
+
 def regressor_grid() -> dict[str, list]:
     """Small, conservative hyper-parameter grids (8 annual points per cell is not much data)."""
     grid = {
@@ -123,8 +146,7 @@ def explain(model, X: pd.DataFrame, y, max_shap_rows: int = 500, plot_name: str 
             }
             fig_dir = getattr(config, "FIGURE_DIR", None)
             if plot_name and fig_dir is not None:
-                import matplotlib.pyplot as plt
-
+                plt = headless_pyplot()
                 Path(fig_dir).mkdir(parents=True, exist_ok=True)
                 shap.summary_plot(values, sample, show=False, max_display=12)
                 fig = plt.gcf()

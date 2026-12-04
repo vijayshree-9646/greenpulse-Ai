@@ -9,6 +9,14 @@
   },
   "ahp": {
     "source": "DRAFT by the project team. Replace with the mentor's judgements (see docs/2026-11-29-ahp-judgement-form.md).",
+    "judgements": {
+      "heat vs vegetation_deficit": 1,
+      "heat vs confirmed_decline": 2,
+      "heat vs built_up": 3,
+      "vegetation_deficit vs confirmed_decline": 2,
+      "vegetation_deficit vs built_up": 3,
+      "confirmed_decline vs built_up": 2
+    },
     "weights": {
       "heat": 0.350913,
       "vegetation_deficit": 0.350913,
@@ -90,6 +98,258 @@
     "cooling_coefficient_source": "campus panel with cell + year fixed effects (M6)",
     "solver": "scipy.optimize.milp (HiGHS)",
     "solver_status": "optimal",
+    "solver_mip_gap": 0.0,
+    "requested_trees": 200,
+    "feasibility_check": {
+      "feasible": true,
+      "violations": [],
+      "allocated_trees": 200,
+      "requested_trees": 200,
+      "sites": 9,
+      "max_zone_share": 0.4
+    },
+    "fair_comparison_by_budget": [
+      {
+        "tree_budget": 50,
+        "requested_trees": 50,
+        "milp": {
+          "objective": 1445.51,
+          "allocated_trees": 50,
+          "sites": 4,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_priority_constrained": {
+          "objective": 1308.19,
+          "allocated_trees": 45,
+          "sites": 3,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_benefit_constrained": {
+          "objective": 1308.19,
+          "allocated_trees": 45,
+          "sites": 3,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "random_constrained": {
+          "runs": 200,
+          "objective_mean": 480.761,
+          "objective_p95": 795.279,
+          "objective_max": 992.276
+        },
+        "greedy_priority_unconstrained_reference": {
+          "objective": 1510.37,
+          "allocated_trees": 50,
+          "sites": 2,
+          "max_zone_share": 0.66,
+          "feasible": false,
+          "violations": [
+            "zone Z01 holds 66.0% of the trees (cap 40%)"
+          ]
+        },
+        "milp_gain_over_greedy_priority_constrained_pct": 10.4967,
+        "milp_gain_over_greedy_benefit_constrained_pct": 10.4967,
+        "milp_gain_over_random_constrained_pct": 200.671,
+        "milp_not_below_any_feasible_heuristic": true
+      },
+      {
+        "tree_budget": 100,
+        "requested_trees": 100,
+        "milp": {
+          "objective": 2802.3,
+          "allocated_trees": 100,
+          "sites": 5,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_priority_constrained": {
+          "objective": 2574.46,
+          "allocated_trees": 93,
+          "sites": 5,
+          "max_zone_share": 0.397849,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_benefit_constrained": {
+          "objective": 2444.4,
+          "allocated_trees": 85,
+          "sites": 4,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "random_constrained": {
+          "runs": 200,
+          "objective_mean": 961.431,
+          "objective_p95": 1530.94,
+          "objective_max": 2013.01
+        },
+        "greedy_priority_unconstrained_reference": {
+          "objective": 2969.24,
+          "allocated_trees": 100,
+          "sites": 3,
+          "max_zone_share": 0.83,
+          "feasible": false,
+          "violations": [
+            "zone Z01 holds 83.0% of the trees (cap 40%)"
+          ]
+        },
+        "milp_gain_over_greedy_priority_constrained_pct": 8.85022,
+        "milp_gain_over_greedy_benefit_constrained_pct": 14.6416,
+        "milp_gain_over_random_constrained_pct": 191.472,
+        "milp_not_below_any_feasible_heuristic": true
+      },
+      {
+        "tree_budget": 200,
+        "requested_trees": 200,
+        "milp": {
+          "objective": 5310.58,
+          "allocated_trees": 200,
+          "sites": 9,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_priority_constrained": {
+          "objective": 4885.39,
+          "allocated_trees": 200,
+          "sites": 9,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_benefit_constrained": {
+          "objective": 5310.58,
+          "allocated_trees": 200,
+          "sites": 9,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "random_constrained": {
+          "runs": 200,
+          "objective_mean": 2072.22,
+          "objective_p95": 2899.06,
+          "objective_max": 3761.12
+        },
+        "greedy_priority_unconstrained_reference": {
+          "objective": 5043.01,
+          "allocated_trees": 200,
+          "sites": 8,
+          "max_zone_share": 0.46,
+          "feasible": false,
+          "violations": [
+            "zone Z01 holds 46.0% of the trees (cap 40%)"
+          ]
+        },
+        "milp_gain_over_greedy_priority_constrained_pct": 8.70337,
+        "milp_gain_over_greedy_benefit_constrained_pct": 0.0,
+        "milp_gain_over_random_constrained_pct": 156.275,
+        "milp_not_below_any_feasible_heuristic": true
+      },
+      {
+        "tree_budget": 500,
+        "requested_trees": 500,
+        "milp": {
+          "objective": 11445.7,
+          "allocated_trees": 500,
+          "sites": 20,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_priority_constrained": {
+          "objective": 10957.0,
+          "allocated_trees": 500,
+          "sites": 19,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_benefit_constrained": {
+          "objective": 10620.8,
+          "allocated_trees": 455,
+          "sites": 18,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "random_constrained": {
+          "runs": 200,
+          "objective_mean": 5144.37,
+          "objective_p95": 6517.54,
+          "objective_max": 7422.95
+        },
+        "greedy_priority_unconstrained_reference": {
+          "objective": 10683.5,
+          "allocated_trees": 492,
+          "sites": 17,
+          "max_zone_share": 0.479675,
+          "feasible": false,
+          "violations": [
+            "zone Z03 holds 48.0% of the trees (cap 40%)"
+          ]
+        },
+        "milp_gain_over_greedy_priority_constrained_pct": 4.46063,
+        "milp_gain_over_greedy_benefit_constrained_pct": 7.76713,
+        "milp_gain_over_random_constrained_pct": 122.491,
+        "milp_not_below_any_feasible_heuristic": true
+      },
+      {
+        "tree_budget": 1000,
+        "requested_trees": 1000,
+        "milp": {
+          "objective": 19362.9,
+          "allocated_trees": 1000,
+          "sites": 39,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_priority_constrained": {
+          "objective": 18679.0,
+          "allocated_trees": 1000,
+          "sites": 36,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "greedy_benefit_constrained": {
+          "objective": 19362.9,
+          "allocated_trees": 1000,
+          "sites": 39,
+          "max_zone_share": 0.4,
+          "feasible": true,
+          "violations": []
+        },
+        "random_constrained": {
+          "runs": 200,
+          "objective_mean": 10395.3,
+          "objective_p95": 12282.9,
+          "objective_max": 13530.4
+        },
+        "greedy_priority_unconstrained_reference": {
+          "objective": 19196.4,
+          "allocated_trees": 1000,
+          "sites": 33,
+          "max_zone_share": 0.502,
+          "feasible": false,
+          "violations": [
+            "zone Z03 holds 50.2% of the trees (cap 40%)"
+          ]
+        },
+        "milp_gain_over_greedy_priority_constrained_pct": 3.66108,
+        "milp_gain_over_greedy_benefit_constrained_pct": 0.0,
+        "milp_gain_over_random_constrained_pct": 86.2661,
+        "milp_not_below_any_feasible_heuristic": true
+      }
+    ],
     "optimised_plan": {
       "trees": 200,
       "sites": 9,

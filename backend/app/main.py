@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import air, config, engine
+from . import air, config, engine, integrity, planting_eval, trends_series
 from .ai.routes import BodySizeLimitMiddleware, router as ai_router
 from .air_routes import router as air_router
 from .data_loader import (
@@ -88,6 +88,22 @@ def root() -> dict[str, str]:
     return {"project": config.PROJECT_NAME, "status": "running", "scope": "AHP-weighted ML decision engine"}
 
 
+def _integrity_status() -> dict[str, Any]:
+    report = integrity.report()
+    return {"status": report.get("status"), "servable": report.get("servable"), "run_at_utc": report.get("run_at_utc"),
+            "run_id": report.get("run_id"),
+            "failed_checks": [c["id"] for c in report.get("checks", []) if c.get("status") == "error"],
+            "stale_inputs": report.get("stale_inputs", [])}
+
+
+def _air_integrity_status() -> dict[str, Any]:
+    report = air.integrity()
+    return {"status": report.get("status"), "servable": report.get("servable"), "run_id": report.get("run_id"),
+            "decision_run_id": report.get("decision_run_id"), "b3_compatible": report.get("b3_compatible"),
+            "failed_checks": [c["id"] for c in report.get("checks", []) if c.get("status") == "error"],
+            "warnings": [c["id"] for c in report.get("checks", []) if c.get("status") == "warning"]}
+
+
 @app.get("/health", response_model=HealthResponse)
 def health() -> dict[str, Any]:
     status = dataset_status()
@@ -97,6 +113,8 @@ def health() -> dict[str, Any]:
         "required_datasets_available": status["required_available"],
         "engine_available": engine.available(),
         "air_quality_models_available": air.available(),
+        "ml_integrity": _integrity_status(),
+        "air_integrity": _air_integrity_status(),
         "datasets": status,
     }
 
@@ -186,7 +204,37 @@ def spatial_cell_history(
 
 def _require_engine() -> None:
     if not engine.available():
-        raise HTTPException(status_code=503, detail="Decision-engine results not found. Run `python -m ml run` in the backend folder.")
+        raise HTTPException(status_code=503, detail=engine.unavailable_reason())
+
+
+# ---------------------------------------------------------------- observed series (Vegetation Trends page)
+
+
+def _series(loader: Callable[..., dict], unit: str, item_id: str | None) -> dict:
+    try:
+        return loader(unit, item_id)
+    except trends_series.SeriesNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/trends/monthly")
+def monthly_ndvi(
+    unit: str = Query(default="campus", pattern="^(campus|zone|cell)$"),
+    id: str | None = Query(default=None, max_length=64, pattern=r"^[A-Za-z0-9_,.\-]+$"),  # noqa: A002 - public query name
+) -> dict:
+    """Monthly Sentinel-2 NDVI (2019-2025) for the campus, a zone or one scored cell."""
+    return _series(trends_series.monthly_series, unit, id)
+
+
+@app.get("/api/trends/lst")
+def summer_lst(
+    unit: str = Query(default="campus", pattern="^(campus|zone|cell)$"),
+    id: str | None = Query(default=None, max_length=64, pattern=r"^[A-Za-z0-9_,.\-]+$"),  # noqa: A002 - public query name
+) -> dict:
+    """Summer (April-June) Landsat land surface temperature and NDVI by year."""
+    return _series(trends_series.lst_series, unit, id)
 
 
 @app.get("/api/method")
@@ -195,8 +243,12 @@ def priority_method() -> dict:
     _require_engine()
     return {**engine.method(), "air_quality": {
         "models_available": air.available(),
+        "integrity_status": air.integrity().get("status"),
         "role": "Context only: PM2.5 is not a priority criterion.",
-        "endpoints": ["/api/air/summary", "/api/air/season", "/api/air/burn-seasons", "/api/air/warning"],
+        "modules": {"B1": "daily PM2.5 drivers (fires, weather, season)", "B2": "historical next-day threshold-exceedance warning",
+                    "B3": "conditional PM2.5 removal by tree canopy", "B4": "burning-season fire and PM2.5 trends"},
+        "endpoints": ["/api/air/summary", "/api/air/network", "/api/air/season", "/api/air/burn-seasons", "/api/air/warning",
+                      "/api/air/trees", "/api/air/integrity"],
     }}
 
 
@@ -235,6 +287,13 @@ def planting_plan(trees: int | None = Query(default=None, ge=1, le=100_000, desc
     if result is None:
         raise HTTPException(status_code=404, detail=f"No precomputed plan for {trees} trees. Available: {engine.plan_budgets()}.")
     return result
+
+
+@app.get("/api/plan/fair-comparison")
+def planting_fair_comparison() -> dict:
+    """The saved plans against baselines that obey every optimiser constraint, with an independent feasibility check."""
+    _require_engine()
+    return planting_eval.fair_comparison()
 
 
 @app.get("/dashboard")

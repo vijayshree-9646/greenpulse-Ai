@@ -40,11 +40,11 @@ FIGURE_CAPTIONS = {
     "17": "Optimised planting plan",
     "18": "Optimiser vs greedy and random plans by number of trees",
     "19": "SHAP explanation of the land-cover classifier (features per class)",
-    "20": "Patiala, Oct–Nov 2026 (unseen season): observed PM2.5, model, model without fires, CAMS",
+    "20": "Patiala, Oct–Nov 2026 holdout (model trained on days to 30 Sep 2026): observed PM2.5, model, model without fires, CAMS",
     "21": "Daily PM2.5 model vs baselines, burning season (each year predicted without its own data)",
-    "22": "Fire contribution to burning-season PM2.5 by year, 2018–2026",
-    "23": "Next-day unhealthy-air warning: hit rate and false alarms, Oct–Nov 2026",
-    "24": "Fewer crop fires, less smoke? Fires vs fire contribution vs other PM2.5, 2018–2026",
+    "22": "Modelled fire contribution to burning-season PM2.5 by year, 2018–2026 (model sensitivity, not measured apportionment)",
+    "23": "Historical next-day exceedance warning (daily mean > 60 µg/m³): hit rate and false alarms, Oct–Nov 2026",
+    "24": "Fewer crop fires, less smoke? Fires vs modelled fire contribution vs observed minus fire part, 2018–2026",
 }
 MODEL_NAMES = {"ridge": "Ridge regression", "random_forest": "Random forest",
                "hist_gradient_boosting": "Gradient boosting", "xgboost": "XGBoost"}
@@ -161,7 +161,10 @@ def _model_cards(d: dict[str, Any]) -> list[dict[str, Any]]:
             },
             "baseline": "Annual Mann-Kendall (M1)",
             "verdict": "Confirms annual trends; 2024 was below normal in every month",
-            "limitations": "Months treated as independent; serial correlation can overstate significance.",
+            "limitations": ("Months treated as independent; serial correlation can overstate significance. Most declines "
+                            "depend on 2024: using 2019-2023 only gives "
+                            f"{(rob.get('pre_2024_only_2019_2023') or {}).get('decline', '?')} declines vs "
+                            f"{(rob.get('pre_2024_only_2019_2023') or {}).get('increase', '?')} increases."),
         })
     if clusters:
         sel = clusters.get("selected_metrics") or {}
@@ -197,16 +200,28 @@ def _model_cards(d: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
             model = (res.get("models") or {}).get(best, {})
             pers = ((res.get("baselines") or {}).get("persistence") or {}).get("test_2025", {})
+            resel = res.get("spatial_holdout_reselected") or {}
+            resel_ci = (resel.get("vs_persistence_block_bootstrap") or {})
+            spatial_text = ("150 m spatial-block holdout with the model family and configuration re-selected inside each fold on the "
+                            "training blocks only" if resel else
+                            "150 m spatial-block holdout (this run chose the model family on all blocks, so that check is optimistic)")
             cards.append({
-                "id": f"M4-{target}", "name": f"Next-season NDVI forecast ({target})", "kind": "supervised",
+                "id": f"M4-{target}",
+                "name": ("Next-season NDVI hindcast (absolute NDVI)" if target == "absolute"
+                         else "Next-season NDVI hindcast (campus-relative NDVI: cell minus campus mean, not a year-on-year change)"),
+                "kind": "supervised",
                 "method": f"{_model_name(best)} (chosen on 2024 from ridge, random forest, gradient boosting"
                           f"{', XGBoost' if 'xgboost' in (res.get('models') or {}) else ''})",
                 "data": f"{(res.get('rows') or {}).get('train_for_test')} training rows; features use years before the target only",
-                "validation": "Untouched 2025 test year; paired bootstrap CI; 150 m spatial-block holdout",
+                "validation": ("2025 test year (a hindcast of an observed season, not a forecast of 2026); paired bootstrap CI; "
+                               + spatial_text),
                 "metrics": {"mae_2025": _r(model.get("test_2025", {}).get("mae"), 4), "r2_2025": _r(model.get("test_2025", {}).get("r2")),
                             "persistence_mae_2025": _r(pers.get("mae"), 4),
                             "skill_vs_persistence": _r(res.get("best_model_skill_vs_persistence")),
-                            "mae_difference_ci95": [_r(x, 4) for x in (model.get("vs_persistence") or {}).get("ci95", [])]},
+                            "mae_difference_ci95": [_r(x, 4) for x in (model.get("vs_persistence") or {}).get("ci95", [])],
+                            "unseen_blocks_mae": _r(resel.get("model_mae"), 4) if resel else None,
+                            "unseen_blocks_persistence_mae": _r(resel.get("persistence_mae"), 4) if resel else None,
+                            "unseen_blocks_difference_ci95": [_r(x, 4) for x in resel_ci.get("ci95", [])] if resel else None},
                 "baseline": "Persistence (same as last year)",
                 "verdict": "Beats persistence (95% CI)" if res.get("gate_passed") else "Does not beat persistence (reported as a negative result)",
                 "limitations": "Only 8 annual points per cell; relies mostly on last year's NDVI.",
@@ -227,8 +242,9 @@ def _model_cards(d: dict[str, Any]) -> list[dict[str, Any]]:
                             "campus_cooling_c_per_0_1_ndvi": _r(panel.get("lst_change_c_per_0_1_ndvi")),
                             "campus_cooling_ci95": [_r(x) for x in panel.get("ci95_cell_bootstrap", [])]},
                 "baseline": "Mean temperature; NDVI-only linear model",
-                "verdict": "Beats both baselines; greener cells are measurably cooler",
-                "limitations": "Association, not a controlled experiment; thermal band is 100 m native.",
+                "verdict": "Beats both baselines on unseen areas; greener cells are associated with cooler land surfaces",
+                "limitations": ("Association, not a controlled experiment: it does not prove a cooling effect. Land surface "
+                                "temperature (Landsat thermal, 100 m native) is not air temperature."),
             })
     if landcover:
         if landcover.get("status") == "done":
@@ -239,19 +255,27 @@ def _model_cards(d: dict[str, Any]) -> list[dict[str, Any]]:
             wc = (ee.get("ESA_WorldCover_merged6") or {}).get("overall_accuracy")
             gbt = (ee.get("GradientTreeBoost_merged6") or {}).get("overall_accuracy")
             ours = m.get("test_overall_accuracy_merged6")
-            verdict = (f"Beats Dynamic World by {round((ours - dw) * 100)} and ESA WorldCover by {round((ours - wc) * 100)} "
-                       "accuracy points on the same test points") if ours is not None and dw is not None and wc is not None else "See metrics"
+            logistic = (landcover.get("models") or {}).get("logistic_regression_baseline") or {}
+            lr6 = logistic.get("test_overall_accuracy_merged6")
+            if ours is not None and dw is not None and wc is not None:
+                verdict = (f"Beats Dynamic World by {round((ours - dw) * 100)} and ESA WorldCover by {round((ours - wc) * 100)} "
+                           "accuracy points on the same test points")
+                if lr6 is not None and lr6 > ours:
+                    verdict += f"; the logistic-regression baseline scored higher still ({lr6 * 100:.1f}%)"
+            else:
+                verdict = "See metrics"
             cards.append({"id": "M5", "name": "Land-cover classifier", "kind": "supervised",
-                          "method": f"{_model_name(best)} on 38 Sentinel-1/2 features (seasonal, radar, texture, neighbourhood)",
-                          "data": f"{landcover.get('samples')} hand-labelled points, 7 classes",
+                          "method": f"{_model_name(best)} on {len(landcover.get('features') or [])} Sentinel-1/2 features (seasonal, radar, texture, neighbourhood)",
+                          "data": f"{landcover.get('samples')} hand-labelled points, 7 classes ({landcover.get('train')} train / {landcover.get('test')} test)",
                           "validation": "Spatial-block test split (~1 km blocks) + 5-fold spatial-block CV",
                           "metrics": {"overall_accuracy": _r(m.get("test_overall_accuracy")), "kappa": _r(m.get("test_kappa")),
                                       "macro_f1": _r(m.get("test_macro_f1")),
-                                      "accuracy_6_class": _r(ours), "earth_engine_gbt_6_class": _r(gbt),
+                                      "accuracy_6_class": _r(ours), "logistic_baseline_6_class": _r(lr6),
+                                      "earth_engine_gbt_6_class": _r(gbt),
                                       "dynamic_world_6_class": _r(dw), "esa_worldcover_6_class": _r(wc),
                                       "spatial_cv_accuracy": _r(m.get("spatial_block_cv_accuracy_mean"))},
-                          "baseline": "Dynamic World / ESA WorldCover (road merged into built)", "verdict": verdict,
-                          "limitations": "Labels from imagery interpretation by one person; roads and roofs are the hardest pair at 10 m."})
+                          "baseline": "Logistic regression; Dynamic World / ESA WorldCover (road merged into built)", "verdict": verdict,
+                          "limitations": _landcover_limitations(landcover)})
         else:
             cards.append({"id": "M5", "name": "Land-cover classifier", "kind": "supervised", "status": "waiting for labelled points",
                           "method": "Random forest / gradient boosting on Sentinel-1/2 features", "data": "Earth Engine script gee/01",
@@ -259,19 +283,26 @@ def _model_cards(d: dict[str, Any]) -> list[dict[str, Any]]:
                           "baseline": "Dynamic World / ESA WorldCover", "verdict": "Not run yet", "limitations": ""})
     if decision and decision.get("status") == "done":
         ahp, rob, plan = decision.get("ahp") or {}, decision.get("robustness") or {}, decision.get("planting") or {}
+        verdict = "Ranking robust to weight changes; " + _plan_verdict(d.get("curve"))
+        fair = _fair_plan()
+        fair_default = next((r for r in (fair or {}).get("budgets", []) if r["requested_trees"] == plan.get("tree_budget")), None)
         cards.append({
             "id": "M8", "name": "Decision engine + planting optimiser", "kind": "decision science",
             "method": "AHP weights, TOPSIS cross-check, Monte Carlo robustness, mixed-integer linear programme (HiGHS)",
             "data": f"{decision.get('cells_scored')} cells; criteria: {', '.join((decision.get('criteria_used') or {}).keys())}",
-            "validation": f"{rob.get('monte_carlo_runs')} weight draws; greedy and random plans",
+            "validation": f"{rob.get('monte_carlo_runs')} weight draws; greedy and random plans under the same constraints, each plan re-validated",
             "metrics": {"ahp_consistency_ratio": _r(ahp.get("consistency_ratio"), 4),
                         "rank_stability_spearman": _r(rob.get("median_spearman_vs_base")),
                         "robust_top_cells": rob.get("cells_in_top_k_in_at_least_80pct_of_runs"),
-                        "gain_over_greedy_pct": _r(plan.get("milp_gain_over_greedy_priority_pct"), 1),
-                        "gain_over_random_pct": _r(plan.get("milp_gain_over_random_pct"), 1)},
-            "baseline": "Greedy (highest priority first), random sites, equal weights, TOPSIS",
-            "verdict": "Optimiser beats greedy and random plans; ranking robust to weight changes",
-            "limitations": "AHP weights are a team draft until the mentor's judgements; space per cell comes from the land-cover classifier and needs ground checks.",
+                        "gain_over_greedy_pct": _r((fair_default or {}).get("milp_gain_over_greedy_priority_constrained_pct"), 1),
+                        "gain_over_greedy_benefit_pct": _r((fair_default or {}).get("milp_gain_over_greedy_benefit_constrained_pct"), 1),
+                        "gain_over_random_pct": _r((fair_default or {}).get("milp_gain_over_random_constrained_pct"), 1),
+                        "gain_over_unconstrained_greedy_reference_pct": _r(plan.get("milp_gain_over_greedy_priority_pct"), 1)},
+            "baseline": "Greedy by priority and by benefit, random sites (all under the same constraints); equal weights, TOPSIS",
+            "verdict": verdict,
+            "limitations": ("AHP weights are a team draft until the mentor's judgements; space per cell comes from the land-cover "
+                            "classifier and needs ground checks. The run's original greedy baseline ignored the 40% zone cap "
+                            "(its plans are infeasible); it is kept only as a labelled reference."),
         })
     cards.extend(_air_cards(d.get("air")))
     return cards
@@ -297,7 +328,9 @@ def _air_cards(air: dict[str, Any] | None) -> list[dict[str, Any]]:
             "method": "Gradient boosting on fires, weather and calendar; fire share = same days predicted with fire features set to zero; SHAP by group",
             "data": f"{data.get('station_days')} station-days at {data.get('stations')} monitors, {span} "
                     f"(CPCB {sources.get('cpcb')}, OpenAQ {sources.get('openaq')})",
-            "validation": "Leave one whole year out; unseen Oct-Nov 2026 season (trained on 2018-2025); leave stations out",
+            "validation": ("Leave one whole year out (training includes later years: a cross-validation, not a forecast simulation); "
+                           f"Oct-Nov 2026 holdout at the CPCB monitors (trained on days {' to '.join(data.get('train_period_for_holdout') or ['2018-01-01', '2026-09-30'])}); "
+                           "leave stations out"),
             "metrics": {"mae_ugm3": _mae(loyo, "gradient_boosting"),
                         "r2": _r(((loyo.get("gradient_boosting") or {}).get("all") or {}).get("r2"), 2),
                         "station_month_average_mae": _mae(loyo, "station_month_climatology"),
@@ -310,26 +343,34 @@ def _air_cards(air: dict[str, Any] | None) -> list[dict[str, Any]]:
                         "fire_ugm3_oct_nov": _r(fire.get("mean_ugm3_all_stations"), 1),
                         "shap_weather": _r(shap.get("weather")), "shap_fires": _r(shap.get("fires"))},
             "baseline": "Station-month average, linear model (ridge), CAMS global model",
-            "verdict": f"Beats every baseline; beats the average in {b1.get('years_where_model_beats_climatology')} burning seasons",
-            "limitations": "Fire features do not improve day-to-day accuracy over weather and season; the fire share is the model's attribution, not causal proof.",
+            "verdict": (f"Lower error than every baseline (MAE {_mae(loyo, 'gradient_boosting')} vs {_mae(loyo, 'station_month_climatology')} µg/m³ "
+                        f"for the station-month average); beats the average in {b1.get('years_where_model_beats_climatology')} burning seasons. "
+                        f"Fire features add little accuracy ({_mae(hold, 'gradient_boosting')} vs {_mae(hold, 'gradient_boosting_without_fires')} µg/m³ without them on the holdout)."),
+            "limitations": ("The fire share is a model sensitivity (fire features set to zero), not measured source apportionment; "
+                            "a day with no fires at all is rare in Oct-Nov, so the scenario extrapolates. Monitors are regional, not on campus."),
         })
     if b2:
         loyo, hold = b2.get("leave_one_year_out") or {}, b2.get("holdout_2026") or {}
         gb, pers, cams = (loyo.get(k) or {} for k in ("gradient_boosting", "persistence_today_over_60", "cams_next_day_over_60"))
         h_gb, h_pers = hold.get("gradient_boosting") or {}, hold.get("persistence_today_over_60") or {}
         cards.append({
-            "id": "B2", "name": f"Next-day unhealthy-air warning (PM2.5 > {float(b2.get('threshold_ugm3') or 60):.0f} µg/m³)", "kind": "supervised",
-            "method": "Gradient-boosting classifier on today's PM2.5, fires and next-day weather",
-            "data": f"{b2.get('pairs_total')} station-day pairs",
-            "validation": "Leave one whole year out; unseen Oct-Nov 2026 season",
+            "id": "B2", "name": f"Historical next-day exceedance warning (daily mean > {float(b2.get('threshold_ugm3') or 60):.0f} µg/m³)", "kind": "supervised",
+            "method": "Gradient-boosting and logistic-regression classifiers on today's PM2.5, fires and the next day's observed (reanalysis) weather",
+            "data": f"{b2.get('pairs_total')} station-day pairs (issue day t, target day t+1)",
+            "validation": "Leave one whole year out; Oct-Nov 2026 holdout (historical, outcomes known)",
             "metrics": {"auc": _r(gb.get("auc"), 2), "f1": _r(gb.get("f1"), 2), "hit_rate": _r(gb.get("hit_rate"), 2),
                         "false_alarm_ratio": _r(gb.get("false_alarm_ratio"), 2), "persistence_f1": _r(pers.get("f1"), 2),
                         "cams_f1": _r(cams.get("f1"), 2), "cams_false_alarm_ratio": _r(cams.get("false_alarm_ratio"), 2),
                         "oct_nov_2026_hit_rate": _r(h_gb.get("hit_rate"), 2), "oct_nov_2026_f1": _r(h_gb.get("f1"), 2),
-                        "oct_nov_2026_persistence_f1": _r(h_pers.get("f1"), 2)},
+                        "oct_nov_2026_persistence_f1": _r(h_pers.get("f1"), 2),
+                        "oct_nov_2026_logistic_f1": _r((hold.get("logistic_regression") or {}).get("f1"), 2),
+                        "oct_nov_2026_brier": _r(h_gb.get("brier"), 3)},
             "baseline": "Same as today (persistence), monthly average, CAMS next-day value",
-            "verdict": "Matches 'same as today' on yes/no calls, adds a reliable probability, and beats CAMS by a wide margin",
-            "limitations": b2.get("note") or "Tested with observed next-day weather; live use relies on forecasts.",
+            "verdict": (f"On yes/no calls no better than 'same as today' (holdout F1 {_r(h_gb.get('f1'), 2)} vs {_r(h_pers.get('f1'), 2)}; "
+                        f"logistic regression {_r((hold.get('logistic_regression') or {}).get('f1'), 2)}); it adds a probability "
+                        f"(ROC-AUC {_r(gb.get('auc'), 2)}) and beats the CAMS next-day value. No model is clearly superior."),
+            "limitations": ("A historical evaluation: it uses observed next-day weather (reanalysis), which a live warning would not "
+                            "have, so live skill is untested. The event is a threshold exceedance, not a full AQI category."),
         })
     if b3:
         campus, plan = b3.get("removal_kg_per_year_campus_trees") or {}, b3.get("removal_kg_per_year_planting_plan") or {}
@@ -344,7 +385,8 @@ def _air_cards(air: dict[str, Any] | None) -> list[dict[str, Any]]:
                         "plan_low": _r(plan.get("low"), 1), "plan_high": _r(plan.get("high"), 1)},
             "baseline": "None (physical estimate)",
             "verdict": b3.get("interpretation") or "Small, real co-benefit",
-            "limitations": "Wide range; deposition depends on leaf area and wind, which are not measured on campus.",
+            "limitations": ("A conditional estimate of PM2.5 deposited on leaves, not a measurement or a guaranteed fall in ambient "
+                            "PM2.5 or health risk. Wide range; deposition depends on leaf area and wind, not measured on campus."),
         })
     if b4:
         trends, change = b4.get("trends_2018_2026") or {}, b4.get("change_2018_19_to_2025_26_pct") or {}
@@ -366,13 +408,93 @@ def _air_cards(air: dict[str, Any] | None) -> list[dict[str, Any]]:
     return cards
 
 
+def landcover_selected_on_test(landcover: dict[str, Any]) -> bool:
+    """True for older runs, which chose the land-cover model on the test points; current runs record a training-only rule."""
+    return "training samples only" not in str((landcover.get("model_selection") or {}).get("rule", ""))
+
+
+def landcover_selection_note(landcover: dict[str, Any]) -> str:
+    """How this run chose its land-cover model, written from the run itself."""
+    selection = landcover.get("model_selection") or {}
+    if not landcover_selected_on_test(landcover):
+        scores = {k: (v or {}).get("macro_f1_mean") for k, v in (selection.get("fold_scores") or {}).items()}
+        chosen = selection.get("selected")
+        best_test = max(((k, (m or {}).get("test_macro_f1")) for k, m in (landcover.get("models") or {}).items()
+                         if (m or {}).get("test_macro_f1") is not None), key=lambda kv: kv[1], default=(None, None))
+        text = (f"Chosen by spatial cross-validation on the training points only ({_model_name(chosen)}, mean macro-F1 "
+                f"{scores.get(chosen, 0):.3f}); the test points score it once.")
+        if best_test[0] and best_test[0] != chosen:
+            text += (f" On the test points {_model_name(best_test[0])} has the highest macro-F1 ({best_test[1]:.3f}); those points "
+                     "were inspected in earlier runs, so they are a re-used holdout and the selection does not use them.")
+        return text
+    return "In this run the model was chosen by macro-F1 on the same test points it is scored on, so its test score is optimistic."
+
+
+def _landcover_limitations(landcover: dict[str, Any]) -> str:
+    """Selection caveat from the run itself: training-only CV (current pipeline) or selection on the test points (older runs)."""
+    return landcover_selection_note(landcover) + (
+        " The campus cell map uses the Earth Engine random forest, not this Python model. Labels come from imagery "
+        "interpretation by one person; roads and roofs are the hardest pair at 10 m.")
+
+
+def _fair_plan() -> dict[str, Any] | None:
+    """The API's constraint-matched comparison (lazy import: planting_eval imports this module)."""
+    try:
+        from . import planting_eval
+
+        data = planting_eval.fair_comparison()
+    except Exception:  # a comparison failure must not hide the model cards
+        return None
+    return data if data.get("available") else None
+
+
+def _plan_verdict(curve: pd.DataFrame | None) -> str:
+    """Optimiser vs baselines per tree budget (never a blanket claim).
+
+    Prefers the constraint-matched comparison; the saved curve's greedy baseline ignored the zone cap.
+    """
+    fair = _fair_plan()
+    if fair:
+        rows = fair["budgets"]
+        gains = ", ".join(f"{r['requested_trees']}: {r['milp_gain_over_greedy_priority_constrained_pct']:+.1f}%" for r in rows)
+        ties = [str(r["requested_trees"]) for r in rows if abs(r["milp_gain_over_greedy_benefit_constrained_pct"] or 0) < 0.05]
+        text = ("every optimiser plan is feasible and " if fair.get("all_milp_plans_feasible") else "")
+        text += ("never below a baseline that obeys the same constraints" if fair.get("milp_never_below_a_feasible_heuristic")
+                 else "below a constraint-matched baseline at some budget")
+        text += f" (vs greedy by priority, same constraints: {gains}"
+        text += f"; greedy by benefit per tree finds the same plan at {' and '.join(ties)} trees)" if ties else ")"
+        return text
+    if curve is None or curve.empty or not {"tree_budget", "milp_objective", "greedy_priority_objective"} <= set(curve.columns):
+        return "planting-plan comparison not available"
+    budgets = curve["tree_budget"].astype(int).tolist()
+    beats_greedy = [b for b, m, g in zip(budgets, curve["milp_objective"], curve["greedy_priority_objective"]) if m > g]
+    below_greedy = [b for b in budgets if b not in beats_greedy]
+    beats_random = "random_objective_mean" in curve and bool((curve["milp_objective"] > curve["random_objective_mean"]).all())
+    text = f"optimiser beats random sites at {'every' if beats_random else 'not every'} budget"
+    text += f" and greedy-by-priority at {len(beats_greedy)} of {len(budgets)} budgets"
+    if below_greedy:
+        text += (f" (below greedy at {', '.join(str(b) for b in below_greedy)} trees: the greedy baseline ignores the "
+                 "40% zone cap that the optimiser must respect)")
+    return text
+
+
+def _decline_detail(trend: dict[str, Any]) -> str:
+    text = ("Cells with a statistically significant NDVI decline (Mann-Kendall, p < 0.05) vs cells flagged by a "
+            "2018-2025 difference")
+    fdr = trend.get("sentinel2_fdr_significant_decline")
+    if fdr is not None:
+        text += (f"; {'none' if fdr == 0 else fdr} {'survives' if fdr in (0, 1) else 'survive'} "
+                 "false-discovery-rate correction")
+    return text + ". Statistical flags for ground review, not confirmed damage"
+
+
 def _headline(d: dict[str, Any]) -> list[dict[str, Any]]:
     out = []
     trend, heat, forecast, decision = d["trend"], d["heat"], d["forecast"], d["decision"]
     if trend:
-        out.append({"id": "decline", "label": "Real declines vs endpoint method",
+        out.append({"id": "decline", "label": "Significant declines vs endpoint method",
                     "value": f"{(trend.get('sentinel2') or {}).get('significant decline')} vs {trend.get('endpoint_decline_cells')}",
-                    "detail": "Cells with a statistically significant NDVI decline (Mann-Kendall) vs cells flagged by the 2018-2025 difference",
+                    "detail": _decline_detail(trend),
                     "source": "M1 trend test"})
         agree = (trend.get("sensor_agreement_2018_2025") or {}).get("pearson_r")
         if agree is not None:
@@ -382,9 +504,10 @@ def _headline(d: dict[str, Any]) -> list[dict[str, Any]]:
         panel = (heat.get("campus_cells") or {}).get("panel_fixed_effects") or {}
         if panel:
             lo, hi = sorted(abs(x) for x in panel.get("ci95_cell_bootstrap", [0, 0]))
-            out.append({"id": "cooling", "label": "Cooling per +0.1 NDVI (campus)",
-                        "value": f"{abs(panel['lst_change_c_per_0_1_ndvi']):.2f} °C",
-                        "detail": f"95% CI {lo:.2f}-{hi:.2f} °C; same cell over 12 summers, weather removed by year",
+            out.append({"id": "cooling", "label": "Surface temperature per +0.1 NDVI (campus)",
+                        "value": f"{panel['lst_change_c_per_0_1_ndvi']:+.2f} °C",
+                        "detail": (f"95% CI {lo:.2f}-{hi:.2f} °C cooler; Landsat land surface temperature, not air temperature. "
+                                   "Association within cells over 12 summers (year effects removed), not proof that planting cools"),
                         "source": "M6 heat model"})
         city = heat.get("city") or {}
         if city:
@@ -396,8 +519,9 @@ def _headline(d: dict[str, Any]) -> list[dict[str, Any]]:
         res = forecast.get("absolute") or {}
         skill = res.get("best_model_skill_vs_persistence")
         if skill is not None:
-            out.append({"id": "forecast", "label": "Forecast skill vs 'same as last year'", "value": f"{skill * 100:+.0f}%",
-                        "detail": f"{_model_name(res.get('best_model_by_validation'))} on the untouched 2025 test year",
+            out.append({"id": "forecast", "label": "2025 hindcast skill vs 'same as last year'", "value": f"{skill * 100:+.0f}%",
+                        "detail": (f"{_model_name(res.get('best_model_by_validation'))} on the held-out 2025 test year "
+                                   "(an evaluation of an observed year, not a 2026 forecast)"),
                         "source": "M4 forecast"})
     landcover = d.get("landcover") or {}
     if landcover.get("status") == "done":
@@ -406,7 +530,8 @@ def _headline(d: dict[str, Any]) -> list[dict[str, Any]]:
         ours, dw = best.get("test_overall_accuracy_merged6"), (ee.get("DynamicWorld_merged6") or {}).get("overall_accuracy")
         if ours is not None and dw is not None:
             out.append({"id": "landcover", "label": "Land-cover accuracy vs Dynamic World", "value": f"{ours * 100:.0f}% vs {dw * 100:.0f}%",
-                        "detail": f"Own classifier vs Google Dynamic World on {landcover.get('test')} held-out labelled points (6 classes)",
+                        "detail": (f"Own classifier vs Google Dynamic World on {landcover.get('test')} held-out labelled points "
+                                   "(6 classes). The logistic-regression baseline scores higher on the same points"),
                         "source": "M5 land-cover classifier"})
     if decision and decision.get("status") == "done":
         zones = decision.get("zones") or []
@@ -417,9 +542,10 @@ def _headline(d: dict[str, Any]) -> list[dict[str, Any]]:
                         "source": "M8 decision engine"})
         plan = (decision.get("planting") or {}).get("optimised_plan") or {}
         if plan:
-            out.append({"id": "plan", "label": "Optimised planting plan",
+            out.append({"id": "plan", "label": "Modelled planting plan",
                         "value": f"{plan.get('trees')} trees · {plan.get('sites')} sites",
-                        "detail": f"About {abs(plan.get('mean_cooling_in_planted_cells_c', 0)):.2f} °C cooler in planted cells",
+                        "detail": (f"Modelled {abs(plan.get('mean_cooling_in_planted_cells_c', 0)):.2f} °C lower surface temperature "
+                                   "in planted cells if the observed association held; sites need ground checks"),
                         "source": "M8 planting optimiser"})
     return out
 
@@ -427,6 +553,7 @@ def _headline(d: dict[str, Any]) -> list[dict[str, Any]]:
 def _load_all() -> dict[str, Any]:
     landcover = _json("landcover_summary.json")
     return {
+        "curve": _csv("planting_budget_curve.csv"),
         "meta": _json("run_metadata.json"), "audit": _json("audit.json"), "trend": _json("trend_summary.json"),
         "clusters": _json("cluster_summary.json"), "anomalies": _json("anomaly_summary.json"),
         "forecast": _json("forecast_summary.json"), "heat": _json("heat_summary.json"),

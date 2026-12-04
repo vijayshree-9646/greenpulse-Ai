@@ -1,6 +1,6 @@
-tree_budget,milp_status,trees,sites,milp_objective,campus_mean_cooling_c,hottest_decile_mean_cooling_c,mean_cooling_in_planted_cells_c,campus_mean_cooling_ci95_low_c,campus_mean_cooling_ci95_high_c,greedy_priority_objective,greedy_priority_campus_cooling_c,random_objective_mean
-50,optimal,50,4,1445.50822,-0.00209,-0.00301,-0.2038,-0.00268,-0.00155,1510.37056,-0.00209,459.76924
-100,optimal,100,5,2802.30126,-0.00409,-0.00825,-0.32113,-0.00523,-0.00303,2969.23847,-0.00427,1105.71382
-200,optimal,200,9,5310.58458,-0.00812,-0.00857,-0.35309,-0.01038,-0.00602,5043.00887,-0.00746,2122.56166
-500,optimal,500,20,11445.74487,-0.0188,-0.02733,-0.3666,-0.02403,-0.01392,10683.49499,-0.01669,4781.31807
-1000,optimal,1000,39,19362.85719,-0.03349,-0.04867,-0.33475,-0.04281,-0.0248,19196.37419,-0.03214,10288.64505
+tree_budget,milp_status,trees,sites,requested_trees,allocated_trees,milp_mip_gap,milp_feasible,greedy_priority_constrained_objective,greedy_benefit_constrained_objective,random_constrained_objective_mean,milp_objective,campus_mean_cooling_c,hottest_decile_mean_cooling_c,mean_cooling_in_planted_cells_c,campus_mean_cooling_ci95_low_c,campus_mean_cooling_ci95_high_c,greedy_priority_objective,greedy_priority_campus_cooling_c,greedy_priority_max_zone_share,milp_max_zone_share,random_objective_mean
+50,optimal,50,4,50,50,0.0,True,1308.19178,1308.19178,480.76149,1445.50822,-0.00209,-0.00301,-0.2038,-0.00268,-0.00155,1510.37056,-0.00209,0.66,0.4,459.76924
+100,optimal,100,5,100,100,0.0,True,2574.45617,2444.40227,961.43092,2802.30126,-0.00409,-0.00825,-0.32113,-0.00523,-0.00303,2969.23847,-0.00427,0.83,0.4,1105.71382
+200,optimal,200,9,200,200,0.0,True,4885.39115,5310.58458,2072.21918,5310.58458,-0.00812,-0.00857,-0.35309,-0.01038,-0.00602,5043.00887,-0.00746,0.46,0.4,2122.56166
+500,optimal,500,20,500,500,0.0,True,10956.99375,10620.81247,5144.37335,11445.74487,-0.0188,-0.02733,-0.3666,-0.02403,-0.01392,10683.49499,-0.01669,0.47967,0.4,4781.31807
+1000,optimal,1000,39,1000,1000,0.0,True,18679.00319,19362.85719,10395.26728,19362.85719,-0.03349,-0.04867,-0.33475,-0.04281,-0.0248,19196.37419,-0.03214,0.502,0.4,10288.64505

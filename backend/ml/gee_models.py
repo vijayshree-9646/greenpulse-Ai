@@ -41,6 +41,11 @@ LANDCOVER_FEATURES = [
 ]
 HEAT_FEATURES = ["ndvi", "ndbi", "mndwi", "dw_trees", "dw_grass", "dw_crops", "dw_built", "dw_bare", "dw_water", "elevation_m"]
 HEAT_BLOCK_DEG = 0.01   # ~1 km spatial blocks for city cross-validation
+# Earth Engine exports read by the models in this file (newest match per pattern is used).
+GEE_INPUT_PATTERNS = (
+    "gp_landcover_samples_*.csv", "gp_landcover_metrics_*.csv", "gp_cells_landcover_rf_*.csv",
+    "gp_city_lst_sample_*.csv", "gp_cells_lst_summer_*.csv", "gp_cells_monthly_ndvi_*.csv",
+)
 MIN_CLEAR_OBS = 2
 
 
@@ -56,6 +61,38 @@ def _write(path: Path, payload: dict) -> None:
 
 
 # ======================================================================= M5
+def select_landcover_model(train: pd.DataFrame, features: list[str], candidates: dict, label_map: dict,
+                           inverse: np.ndarray, n_splits: int = 5) -> dict:
+    """Choose the land-cover model using the training samples only.
+
+    Spatial grouped K-fold over the training blocks (``block_id``); every candidate, including logistic regression,
+    is refitted inside each fold (scaling is part of the pipeline, so it is fitted on the fold's training rows).
+    Rule: highest mean macro-F1 across folds; ties go to the earlier (simpler) candidate. The test split is never
+    read here, so changing test labels cannot change the choice.
+    """
+    groups = train["block_id"]
+    folds = min(n_splits, int(groups.nunique()))
+    scores: dict[str, dict] = {}
+    if folds >= 2:
+        splits = list(GroupKFold(n_splits=folds).split(train, groups=groups))
+        for name, est in candidates.items():
+            f1s, accs = [], []
+            for tr, te in splits:
+                m = clone(est).fit(train.iloc[tr][features], train.iloc[tr]["class"].map(label_map))
+                pred = inverse[m.predict(train.iloc[te][features]).astype(int)]
+                truth = train.iloc[te]["class"].to_numpy()
+                f1s.append(float(f1_score(truth, pred, average="macro")))
+                accs.append(float((pred == truth).mean()))
+            scores[name] = {"macro_f1_folds": f1s, "macro_f1_mean": float(np.mean(f1s)), "macro_f1_std": float(np.std(f1s)),
+                            "accuracy_folds": accs, "accuracy_mean": float(np.mean(accs))}
+        order = list(candidates)
+        selected = max(order, key=lambda k: (round(scores[k]["macro_f1_mean"], 6), -order.index(k)))
+    else:
+        selected = next(iter(candidates))
+    return {"selected": selected, "scores": scores, "folds": folds,
+            "rule": "highest mean macro-F1 in spatial grouped cross-validation on the training samples only (all candidates, incl. logistic regression)"}
+
+
 def run_landcover(samples_path: Path, metrics_path: Path | None, cells_path: Path | None,
                   master: pd.DataFrame, output_dir: Path) -> dict:
     df = pd.read_csv(samples_path)
@@ -84,12 +121,13 @@ def run_landcover(samples_path: Path, metrics_path: Path | None, cells_path: Pat
     label_map = {c: i for i, c in enumerate(present)}
     inverse = np.array(present)
 
+    selection = select_landcover_model(train, features, candidates, label_map, inverse)
     results, fitted = {}, {}
     for name, est in candidates.items():
         model = clone(est).fit(train[features], train["class"].map(label_map))
         pred = inverse[model.predict(test[features]).astype(int)]
         # Spatial block CV over all samples for a stability estimate
-        cv_scores = []
+        cv_scores = []  # historical stability estimate: folds mix training and test samples (not used for selection)
         groups = df["block_id"]
         n_splits = min(5, groups.nunique())
         if n_splits >= 2:
@@ -110,10 +148,13 @@ def run_landcover(samples_path: Path, metrics_path: Path | None, cells_path: Pat
             "confusion_matrix": confusion_matrix(test["class"], pred, labels=present).tolist(),
             "spatial_block_cv_accuracy_mean": float(np.mean(cv_scores)) if cv_scores else None,
             "spatial_block_cv_accuracy_std": float(np.std(cv_scores)) if cv_scores else None,
+            "spatial_block_cv_uses_test_samples": True,
+            "train_spatial_cv": selection["scores"].get(name),
         }
         fitted[name] = model
 
-    best = max((k for k in results if k != "logistic_regression_baseline"), key=lambda k: results[k]["test_macro_f1"])
+    best = selection["selected"]
+    legacy = max((k for k in results if k != "logistic_regression_baseline"), key=lambda k: results[k]["test_macro_f1"])
     summary = {
         "status": "done",
         "samples": int(len(df)), "train": int(len(train)), "test": int(len(test)),
@@ -122,6 +163,16 @@ def run_landcover(samples_path: Path, metrics_path: Path | None, cells_path: Pat
         "class_order": [CLASS_NAMES[c] for c in present],
         "models": results,
         "best_model": best,
+        "model_selection": {
+            "rule": selection["rule"], "selected": best, "folds": selection["folds"], "groups": "block_id (spatial blocks)",
+            "candidates": list(candidates), "fold_scores": selection["scores"],
+            "holdout_previously_inspected": True,
+            "holdout_note": ("The 243 test points were already used to choose a model in earlier runs, so the test score of "
+                             "the selected model is a re-used holdout, not a new untouched test."),
+            "legacy_selection_by_test_macro_f1": legacy,
+        },
+        "cell_predictions_source": ("Earth Engine random forest (gee/01_landcover_classifier.js, export gp_cells_landcover_rf_*.csv); "
+                                    "the Python models above are evaluated on sample points only and are not applied to the cells."),
     }
     # Importance (permutation on test, accuracy-based)
     from sklearn.inspection import permutation_importance
@@ -139,8 +190,10 @@ def run_landcover(samples_path: Path, metrics_path: Path | None, cells_path: Pat
     if HAS_SHAP and fig_dir is not None:
         try:
             import shap
-            import matplotlib.pyplot as plt
 
+            from .models import headless_pyplot
+
+            plt = headless_pyplot()
             sample = test[features]
             values = shap.TreeExplainer(fitted[best]).shap_values(sample)
             if isinstance(values, np.ndarray) and values.ndim == 3:  # (rows, features, classes)

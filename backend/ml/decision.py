@@ -28,6 +28,8 @@ import pandas as pd
 from scipy import stats
 from scipy.optimize import Bounds, LinearConstraint, milp
 
+from .planting_baselines import compare_plan, validate_plan
+
 from . import config
 
 HERE = Path(__file__).resolve().parent
@@ -42,25 +44,46 @@ def load_config(path: Path | None = None) -> dict:
 
 
 # ======================================================================= AHP
+SAATY_MIN, SAATY_MAX = 1 / 9, 9.0
+
+
 def pairwise_matrix(judgements: dict[str, float], criteria: list[str]) -> np.ndarray:
-    """Build a reciprocal matrix from 'a vs b': value judgements."""
+    """Build a reciprocal matrix from 'a vs b': value judgements (Saaty scale 1/9 .. 9).
+
+    Rejects anything that would silently give wrong weights: unknown or repeated criteria in a key,
+    the same pair given twice (in either order), non-numeric / non-finite / non-positive values,
+    values outside the Saaty scale and missing pairs.
+    """
     n = len(criteria)
     index = {c: i for i, c in enumerate(criteria)}
     M = np.ones((n, n))
-    seen = set()
+    seen: set[frozenset] = set()
     for key, value in judgements.items():
-        a, b = [s.strip() for s in key.split(" vs ")]
+        parts = [s.strip() for s in str(key).split(" vs ")]
+        if len(parts) != 2:
+            raise ValueError(f"AHP judgement key '{key}' must look like 'criterion_a vs criterion_b'")
+        a, b = parts
         if a not in index or b not in index:
             raise ValueError(f"Unknown criterion in AHP judgement '{key}'")
+        if a == b:
+            raise ValueError(f"AHP judgement '{key}' compares a criterion with itself")
+        pair = frozenset((a, b))
+        if pair in seen:
+            raise ValueError(f"AHP judgement for '{a}' and '{b}' is given more than once")
+        if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):
+            raise ValueError(f"AHP judgement '{key}' must be a number, not {type(value).__name__}")
         value = float(value)
-        if value <= 0:
-            raise ValueError(f"AHP judgement '{key}' must be positive")
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError(f"AHP judgement '{key}' must be a positive, finite number")
+        if not (SAATY_MIN - 1e-9 <= value <= SAATY_MAX + 1e-9):
+            raise ValueError(f"AHP judgement '{key}' = {value:g} is outside the Saaty scale 1/9 .. 9")
         i, j = index[a], index[b]
         M[i, j], M[j, i] = value, 1.0 / value
-        seen.add(frozenset((a, b)))
+        seen.add(pair)
     expected = n * (n - 1) // 2
     if len(seen) != expected:
-        raise ValueError(f"AHP needs {expected} pairwise judgements, got {len(seen)}")
+        missing = [f"{a} vs {b}" for k, a in enumerate(criteria) for b in criteria[k + 1:] if frozenset((a, b)) not in seen]
+        raise ValueError(f"AHP needs {expected} pairwise judgements, got {len(seen)}; missing: {', '.join(missing)}")
     return M
 
 
@@ -229,11 +252,13 @@ def solve_plan(benefit: np.ndarray, cap: np.ndarray, zones: np.ndarray, p: dict,
     bounds = Bounds(np.zeros(2 * n), np.concatenate([np.where(feasible, cap, 0), feasible.astype(float)]))
     res = milp(obj, constraints=LinearConstraint(A, lower, upper), integrality=np.ones(2 * n), bounds=bounds,
                options={"time_limit": p.get("milp_time_limit_s", 60), "disp": False})
-    if res.x is None:
-        return {"status": res.message, "trees": np.zeros(n, dtype=int), "objective": 0.0}
+    if res.x is None:  # infeasible or no solution in time: report it, never relax a constraint to force a plan
+        return {"status": res.message, "solver_status_code": int(res.status), "trees": np.zeros(n, dtype=int),
+                "objective": 0.0, "mip_gap": None, "requested_trees": int(budget)}
     trees = np.round(res.x[:n]).astype(int)
-    return {"status": "optimal" if res.status == 0 else res.message, "trees": trees,
-            "objective": float(benefit @ trees), "mip_gap": float(getattr(res, "mip_gap", 0.0) or 0.0)}
+    return {"status": "optimal" if res.status == 0 else res.message, "solver_status_code": int(res.status), "trees": trees,
+            "objective": float(benefit @ trees), "mip_gap": float(getattr(res, "mip_gap", 0.0) or 0.0),
+            "requested_trees": int(budget)}
 
 
 def greedy_plan(order: np.ndarray, cap: np.ndarray, p: dict, budget: int) -> np.ndarray:
@@ -390,7 +415,7 @@ def run_decision(output_dir: Path, figures: bool = True, cfg: dict | None = None
     random_runs = [evaluate(greedy_plan(rng.permutation(len(df)), capv, p, p["tree_budget"]))
                    for _ in range(int(p["random_baseline_runs"]))]
 
-    curve_rows, plan_rows = [], []
+    curve_rows, plan_rows, fair_rows = [], [], []
     budgets = sorted(set(int(b) for b in p["tree_budget_curve"]) | {int(p["tree_budget"])})
     for budget in budgets:
         sol = solve_plan(benefit, capv, zones_arr, p, budget)
@@ -399,8 +424,17 @@ def run_decision(output_dir: Path, figures: bool = True, cfg: dict | None = None
             plan_rows.append({"tree_budget": budget, "cell_id": df.index[i], "planned_trees": int(sol["trees"][i]),
                               "expected_cooling_c": float(cpt.iloc[i] * sol["trees"][i])})
         gp = evaluate(greedy_plan(np.argsort(-df["priority_score"].to_numpy(), kind="stable"), capv, p, budget))
+        mt["greedy_max_zone_share"] = gp["max_zone_share_of_trees"]
         rr = [evaluate(greedy_plan(rng.permutation(len(df)), capv, p, budget))["objective_priority_weighted"] for _ in range(50)]
+        fair = compare_plan(sol["trees"], df["priority_score"].to_numpy(), benefit, capv, zones_arr, budget,
+                            p["min_trees_per_site"], p["max_zone_share_of_trees"], random_runs=200, seed=config.SEED)
+        fair_rows.append({"tree_budget": budget, **fair})
         curve_rows.append({"tree_budget": budget, "milp_status": sol["status"], "trees": mt["trees"], "sites": mt["sites"],
+                           "requested_trees": budget, "allocated_trees": mt["trees"], "milp_mip_gap": sol.get("mip_gap"),
+                           "milp_feasible": fair["milp"]["feasible"],
+                           "greedy_priority_constrained_objective": fair["greedy_priority_constrained"]["objective"],
+                           "greedy_benefit_constrained_objective": fair["greedy_benefit_constrained"]["objective"],
+                           "random_constrained_objective_mean": fair["random_constrained"]["objective_mean"],
                            "milp_objective": mt["objective_priority_weighted"], "campus_mean_cooling_c": mt["campus_mean_cooling_c"],
                            "hottest_decile_mean_cooling_c": mt["hottest_decile_mean_cooling_c"],
                            "mean_cooling_in_planted_cells_c": mt["mean_cooling_in_planted_cells_c"],
@@ -408,6 +442,9 @@ def run_decision(output_dir: Path, figures: bool = True, cfg: dict | None = None
                            "campus_mean_cooling_ci95_high_c": mt["campus_mean_cooling_ci95_c"][1],
                            "greedy_priority_objective": gp["objective_priority_weighted"],
                            "greedy_priority_campus_cooling_c": gp["campus_mean_cooling_c"],
+                           # The greedy baseline has no zone cap; record how far it exceeds it at this budget.
+                           "greedy_priority_max_zone_share": mt["greedy_max_zone_share"],
+                           "milp_max_zone_share": mt["max_zone_share_of_trees"],
                            "random_objective_mean": float(np.mean(rr))})
     curve = pd.DataFrame(curve_rows)
 
@@ -431,6 +468,8 @@ def run_decision(output_dir: Path, figures: bool = True, cfg: dict | None = None
         "criteria_used": {c: available[c] for c in used},
         "ahp": {
             "source": cfg["ahp"]["source"],
+            # Saved with the result so the API never pairs these weights with later, unrun edits of the config.
+            "judgements": dict(cfg["ahp"]["judgements"]),
             "weights": {c: float(v) for c, v in zip(used, w)},
             "lambda_max": ahp["lambda_max"], "consistency_ratio": ahp["consistency_ratio"],
             "consistent_cr_below_0_10": ahp["consistent"],
@@ -456,12 +495,18 @@ def run_decision(output_dir: Path, figures: bool = True, cfg: dict | None = None
             "cooling_coefficient_c_per_ndvi_unit": beta,
             "cooling_coefficient_ci95": list(beta_ci),
             "cooling_coefficient_source": beta_src,
-            "solver": "scipy.optimize.milp (HiGHS)", "solver_status": main["status"],
+            "solver": "scipy.optimize.milp (HiGHS)", "solver_status": main["status"], "solver_mip_gap": main.get("mip_gap"),
+            "requested_trees": int(p["tree_budget"]),
+            "feasibility_check": validate_plan(trees, capv, zones_arr, int(p["tree_budget"]), p["min_trees_per_site"],
+                                               p["max_zone_share_of_trees"]),
+            # Baselines that obey every optimiser constraint (zone cap, capacity, minimum site): the fair comparison.
+            "fair_comparison_by_budget": fair_rows,
             "optimised_plan": main_metrics,
             "optimised_without_zone_cap": evaluate(no_cap["trees"]),
             "price_of_zone_fairness_pct": float((1 - main_metrics["objective_priority_weighted"]
                                                  / evaluate(no_cap["trees"])["objective_priority_weighted"]) * 100)
                 if no_cap["trees"].sum() else None,
+            # Historical reference only: these baselines ignore the zone cap, so their plans are not feasible.
             "greedy_highest_priority_first": gp_metrics,
             "greedy_best_benefit_per_tree_first": gv_metrics,
             "random_sites_mean": {"objective_priority_weighted": float(rand_obj.mean()),

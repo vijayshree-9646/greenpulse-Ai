@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,11 +35,10 @@ class CellData:
 
 
 def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    """SHA-256 used for run provenance (text files hashed with LF line endings; see ml/provenance.py)."""
+    from .provenance import file_sha256 as _file_sha256
+
+    return _file_sha256(path)
 
 
 def _read(path: Path, kind: str) -> pd.DataFrame:

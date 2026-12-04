@@ -85,9 +85,14 @@ def test_cache_follows_the_output_files(tmp_path, monkeypatch):
     })
     frame.to_csv(d / "cell_priority.csv", index=False)
     monkeypatch.setattr(ml_results, "ML_DIR", d)
+    # Without a decision summary nothing is served: weights are never re-derived from the scores.
+    with pytest.raises(engine.EngineUnavailable):
+        engine.zones()
+    weights = {key: 0.25 for key in engine.CRITERION_KEYS}
+    (d / "decision_summary.json").write_text(json.dumps({"status": "done", "ahp": {"weights": weights, "consistency_ratio": 0.0}}),
+                                             encoding="utf-8")
     assert [row["zone_id"] for row in engine.zones()] == ["Z01", "Z02"]
-    # Without a decision summary the weights are recovered from the saved scores.
-    assert sum(engine.weights().values()) == pytest.approx(1.0)
+    assert engine.weights() == pytest.approx(weights)
     frame.assign(priority_score=[10.0, 90.0], priority_rank=[2, 1], **{f"{k}_score": [10.0, 90.0] for k in engine.CRITERION_KEYS}).to_csv(
         d / "cell_priority.csv", index=False)
     os.utime(d / "cell_priority.csv", ns=(1, 10**18))
