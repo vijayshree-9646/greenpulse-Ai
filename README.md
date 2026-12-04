@@ -20,6 +20,7 @@
   <a href="#-screenshots">Screenshots</a> •
   <a href="#-features">Features</a> •
   <a href="#-architecture">Architecture</a> •
+  <a href="#-fastapi-backend">FastAPI backend</a> •
   <a href="#-ai-copilot-gemini">AI Copilot</a> •
   <a href="#-mcp-server">MCP server</a> •
   <a href="#-getting-started">Getting started</a> •
@@ -195,7 +196,7 @@ The campus was outlined in Google Earth Engine and split into **5 analysis zones
 | Maps | Leaflet, React Leaflet (OpenStreetMap tiles; darkened with a CSS filter in dark mode) |
 | Charts | Recharts |
 | Motion & icons | CSS transitions and keyframes (switched off under reduced motion), Lucide |
-| Backend | FastAPI, Uvicorn, pandas, NumPy, Requests |
+| Backend | FastAPI (one app: core routes and three routers, local-only middleware), Uvicorn, Pydantic, pandas, NumPy, Requests |
 | Models (offline, `backend/ml`) | scikit-learn, SciPy (HiGHS MILP), statsmodels-style trend tests, optional XGBoost + SHAP (Colab); outputs saved to `backend/data/ml` |
 | Earth observation | Google Earth Engine exports (Sentinel-2, Landsat, Dynamic World) |
 | Air quality | Open-Meteo Air Quality API (CAMS) |
@@ -263,6 +264,14 @@ flowchart LR
     GEO --> UI
 ```
 
+**Diagrams in this README:**
+- the system above;
+- [FastAPI backend modules](#backend-modules) and the [request lifecycle](#request-lifecycle);
+- [saved-run integrity](#saved-model-run-provenance-and-integrity) and the [model pipelines](#model-pipelines);
+- the [frontend](#frontend), [navigation](#navigation) and [air-quality refresh](#air-quality-refresh);
+- the [Copilot](#-ai-copilot-gemini), the [MCP server](#-mcp-server) and the [decision method](#-method);
+- [how the pieces run locally](#how-the-pieces-run-locally) and [continuous integration](#continuous-integration).
+
 ### Saved model run: provenance and integrity
 
 The API never trains a model. Before it serves the saved run, `app/integrity.py` checks it, and a mixed or edited run is refused rather than shown:
@@ -285,6 +294,53 @@ The checks: cell IDs are unique; scores are finite and within 0–100; each prio
 **Run identity.** Each pipeline run writes a manifest: `run_manifest.json` (Part A) and `air_run_manifest.json` (Part B). It holds the SHA-256 of every output and figure, the fingerprint of the pipeline code (`backend/ml/*.py`), the input hashes and library versions, and a run ID of the form `A-<UTC time>-<hash>`. Text files are hashed with LF line endings, so a Git checkout with CRLF conversion hashes the same. The API refuses a run whose outputs differ from its manifest (edited by hand or mixed with another run), reports both run IDs on `/health`, and withholds B3 when the Part B run was built from a different Part A run, while B1, B2 and B4 stay available.
 
 **Active run** (since 4 Dec 2026): Part A `A-20261204T044447Z-7bb94a65f7`, Part B `B-20261204T044451Z-1ed51c75cc`. It replaced the 3 Dec 2026 run after 30 acceptance checks. The ranking, priorities, plans and maps are unchanged. The corrected results are the B2 split, the land-cover selection, the forecast spatial holdout and one B1 baseline. The comparison and the evidence are in [`docs/RUN_ACTIVATION_2026-12-04.md`](docs/RUN_ACTIVATION_2026-12-04.md). Every final metric, dataset count and test result of this run is collected in [`docs/CAPSTONE_RESULTS_SUMMARY.md`](docs/CAPSTONE_RESULTS_SUMMARY.md), and the release record is [`docs/FINAL_CAPSTONE_INTEGRATION_REPORT.md`](docs/FINAL_CAPSTONE_INTEGRATION_REPORT.md).
+
+### Model pipelines
+
+Both pipelines run offline from `backend/` with fixed random seeds and write only to `backend/data/ml/`. Part B is linked to the Part A run it was built from, so the API can refuse a mismatched pair:
+
+```mermaid
+flowchart TB
+    subgraph A["Part A · python -m ml run (campus, 50 m cells)"]
+        M0["M0 audit<br/>scored cells, gaps, campus-wide shifts"]
+        M0 --> M1["M1 trends<br/>Mann-Kendall · seasonal Kendall · Sen"]
+        M0 --> M2["M2 clusters<br/>K-Means"]
+        M0 --> M3["M3 anomalies<br/>Isolation Forest"]
+        M0 --> M4["M4 NDVI forecast<br/>vs persistence"]
+        GEE["M5 land cover · M6 heat<br/>Earth Engine exports, ml/gee_models.py"]
+        M1 -- "confirmed decline" --> M8["M8 decision engine<br/>AHP · robustness · TOPSIS<br/>planting MILP + constraint-matched baselines"]
+        GEE -- "plantable space · summer heat, cooling" --> M8
+    end
+    subgraph B["Part B · python -m ml.air_models (regional air)"]
+        AD["ml/air_data.py<br/>CPCB + OpenAQ monitors · FIRMS fires<br/>ERA5 weather · CAMS → air_dataset.csv"]
+        AD --> B1["B1 drivers of PM2.5"]
+        AD --> B2["B2 historical next-day warning"]
+        AD --> B4["B4 fires vs air, 2018–2026"]
+        B3["B3 PM2.5 deposition<br/>ml/air_benefit.py"]
+    end
+    A --> MA[("run_manifest.json<br/>run ID A-…")]
+    M8 -- "allocated trees of each plan" --> B3
+    MA -- "Part A run ID recorded in Part B" --> B
+    B --> MB[("air_run_manifest.json<br/>run ID B-…")]
+    MA & MB --> API["FastAPI: integrity.py · air_integrity.py<br/>then the routes"]
+```
+
+### Frontend
+
+```mermaid
+flowchart TB
+    MAIN["main.jsx"] --> PROV["ThemeProvider · PreferencesProvider"] --> APP["App.jsx<br/>hash routing (useHashRoute), selection, comparison and scenario state"]
+    APP --> CP["CopilotProvider<br/>conversation and page context"]
+    APP --> VIEWS["Views: Overview, then lazily loaded Spatial Explorer · Trends · Air Quality<br/>Comparison · Scenario Lab · Planting Optimizer · Models · Insights · Report"]
+    APP --> HOOKS["hooks: useDashboardData · usePlan · useFairComparison<br/>useAirSummary · useAirModels · useNow · useOnlineStatus"]
+    VIEWS --> HOOKS
+    VIEWS --> LIB["lib/: formatting, priority and scenario maths,<br/>CSV export, safe Markdown"]
+    HOOKS --> API["api.js<br/>timeouts and abort · VITE_API_BASE_URL"]
+    CP --> API
+    API -- "HTTP JSON" --> BE["FastAPI backend<br/>127.0.0.1:8000"]
+```
+
+The browser calls the API directly (there is no proxy), so the API's CORS list names the local frontend origins.
 
 ### Navigation
 
@@ -316,7 +372,7 @@ sequenceDiagram
     participant C as Local cache (10 min)
     participant OM as Open-Meteo
 
-    UI->>API: GET /dashboard (engine, summary, history; initial load)
+    UI->>API: GET /dashboard on first load (engine, summary, history)
     UI->>API: GET /api/spatial/cells, /api/plan?trees=N, /zones/landsat-history (independent)
     loop Manual refresh, or every ~12 min while the tab is visible and online
         UI->>API: GET /api/environment/current[?refresh=true]
@@ -342,18 +398,19 @@ The frontend shares one in-flight refresh between callers, ignores responses old
 ```text
 GreenPulse-AI/
 ├── backend/
-│   ├── app/                 # main, config, data_loader, engine, integrity, ml_results, ml_details, trends_series, spatial, external_apis, schemas
-│   │   ├── ai/              # Copilot: settings, provider, tools, context, prompts, agent, verify, runs, routes
+│   ├── app/                 # FastAPI: main (app, core routes), security, config, schemas; routers ml_routes, air_routes;
+│   │                        #   services engine, integrity, planting_eval, ml_results, ml_details, trends_series, air,
+│   │                        #   air_integrity, spatial, data_loader, external_apis
+│   │   ├── ai/              # Copilot: settings, provider, tools, context, prompts, agent, grounding, verify, methodology, runs, routes
 │   │   └── mcp_server.py    # MCP server over the same tool registry
 │   ├── mcp_server.py        # MCP launcher usable from any working directory
 │   ├── .env.example         # Copilot settings template (copy to .env, which is git-ignored)
-│   ├── ml/                  # offline model pipeline M0–M8 (python -m ml run)
+│   ├── ml/                  # offline pipelines: M0–M8 (python -m ml run), B1–B4 (python -m ml.air_models)
 │   ├── data/raw/            # Earth Engine and OpenAQ CSV exports (committed)
 │   ├── data/ml/             # saved model outputs and figures read by the API (committed)
 │   ├── data/processed/      # Runtime outputs and cache (git-ignored)
 │   ├── tests/               # pytest suite incl. scientific regression tests (no live network or Gemini calls)
-│   ├── requirements.txt
-│   └── requirements-dev.txt
+│   └── requirements*.txt    # runtime, development, ML pipeline, and the lock file CI installs against
 ├── frontend/
 │   ├── public/              # thapar_zones.geojson, favicon
 │   ├── src/
@@ -367,9 +424,106 @@ GreenPulse-AI/
 │   ├── e2e/                 # Playwright workflow, Copilot and accessibility tests
 │   └── package.json
 ├── gee/                     # Earth Engine export scripts
+├── notebooks/               # Colab notebook for the model pipeline
+├── .github/workflows/ci.yml # CI: backend and frontend jobs
 ├── docs/                    # Project context, model results, plans and screenshots/
 └── README.md
 ```
+
+---
+
+## ⚙️ FastAPI backend
+
+The backend is one FastAPI application, [`backend/app/main.py`](backend/app/main.py), served by Uvicorn on `127.0.0.1:8000`.
+
+- **No database and no training.** It reads the Earth Engine CSV exports in `backend/data/raw/` and the saved model runs in `backend/data/ml/`, checks the runs before serving them, and returns JSON.
+- **40 endpoints in four groups:** the core routes in `main.py` and three routers (`/api/ml`, `/api/air`, `/api/ai`). Every data endpoint is a read-only `GET`; only the Copilot uses `POST`.
+- **Outbound calls:** Open-Meteo for current air quality (cached for 10 minutes in `backend/data/processed/`) and, only when the Copilot is enabled, Google Gemini.
+- **Interactive documentation:** while the backend runs, FastAPI's Swagger UI is at `http://127.0.0.1:8000/docs` and the OpenAPI schema at `/openapi.json`. Every endpoint is listed in the [API reference](#-api-reference).
+
+### Backend modules
+
+```mermaid
+flowchart TB
+    WEB["React app<br/>127.0.0.1:5173 (dev) · :4173 (preview)"]
+    MCPC["MCP clients"] -- "JSON-RPC over stdio" --> MCPS["app/mcp_server.py<br/>separate process"]
+
+    subgraph APP["FastAPI app · app/main.py · Uvicorn on 127.0.0.1:8000"]
+        MW["Middleware, outermost first<br/>LocalOnlyMiddleware → CORS → 64 kB body limit on /api/ai/"]
+        ROUTES["Routes · 40 endpoints<br/>main.py (21): health, dashboard, zones, priority, plans, trends, spatial, environment<br/>ml_routes.py (8): /api/ml/* · air_routes.py (7): /api/air/* · ai/routes.py (4): /api/ai/*"]
+        ENG["engine · planting_eval<br/>ml_results · ml_details<br/>trends_series"]
+        AIRS["air<br/>B1–B4, B3 per plan"]
+        SPA["spatial · data_loader<br/>external_apis"]
+        COP["ai/agent · grounding · verify<br/>ai/tools: 17 read-only tools"]
+        CHECKS["Integrity, cached by file modification times<br/>integrity.py: Part A, 18 checks · air_integrity.py: Part B, 14 checks"]
+        MW --> ROUTES
+        ROUTES --> ENG & AIRS & SPA & COP
+        ENG & AIRS --> CHECKS
+    end
+
+    WEB -- "HTTP JSON" --> MW
+    MCPS --> COP
+    COP -- "tools call the services" --> ENG
+    CHECKS --> RUN[("backend/data/ml<br/>saved runs + manifests")]
+    SPA --> RAW[("backend/data/raw<br/>CSV exports")]
+    SPA <--> OM["Open-Meteo<br/>cache in data/processed"]
+    COP <--> GEM["Google Gemini"]
+```
+
+| Module | Prefix | Endpoints | Serves |
+|---|---|:-:|---|
+| `app/main.py` | `/`, `/zones`, `/aqi`, `/api/…` | 21 | Status and health, the dashboard bundle, raw zone datasets, priority, plans and the fair comparison, method, trends, spatial cells, current air quality |
+| `app/ml_routes.py` | `/api/ml` | 8 | Model cards, per-module details, integrity, per-cell results, saved plans, figures |
+| `app/air_routes.py` | `/api/air` | 7 | Air-quality models B1–B4, monitors, the unseen 2026 season, the historical warning, trees (B3), Part B integrity |
+| `app/ai/routes.py` | `/api/ai` | 4 | Copilot status, chat, progress and cancel |
+
+### Request lifecycle
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser (React app)
+    participant G as LocalOnlyMiddleware
+    participant C as CORS
+    participant H as Route handler
+    participant S as Service (engine, ml_results, air …)
+    participant I as Integrity report (cached)
+
+    B->>G: GET /api/priority/zones
+    alt Host is not localhost, 127.0.0.1 or ::1
+        G-->>B: 400 (blocks DNS rebinding)
+    else POST from a page that is not a configured frontend origin
+        G-->>B: 403
+    else allowed
+        G->>C: request
+        C->>H: request (the response may be read only by the local frontend origins)
+        H->>H: validate path and query parameters (422 if invalid)
+        H->>S: call the service
+        S->>I: is the saved run servable?
+        I-->>S: report, re-checked only when a file changes
+        alt run servable
+            S-->>H: data from the saved run
+            H-->>B: 200 JSON
+        else mixed, edited or missing run
+            S-->>H: EngineUnavailable
+            H-->>B: 503 with the failing check
+        end
+    end
+```
+
+| Status | When |
+|:-:|---|
+| `400` | The `Host` header is not `localhost`, `127.0.0.1` or `::1` |
+| `403` | A state-changing request (`POST`) from a web page that is not one of the configured frontend origins |
+| `404` | An unknown cell, zone, monitor or figure, or a tree budget without a precomputed plan |
+| `413` | A Copilot request body over 64 kB |
+| `422` | An invalid path or query parameter |
+| `503` | The saved run fails its integrity checks, or the decision results are missing |
+| `500` | Anything unexpected: a generic message; the details go only to the server log |
+
+- **Startup and caching.** The lifespan hook only creates `backend/data/processed/`; data is read on first use. Integrity reports and loaded tables are cached by the modification times of the files involved, so a replaced file is re-hashed and re-checked on the next request, without a restart.
+- **Security.** `LocalOnlyMiddleware` refuses requests that are not addressed to localhost, and `POST` requests from other web pages; CORS lets only the local frontend origins read responses. These are safeguards for a localhost demonstration, **not authentication**: before any deployment beyond localhost, add authentication, HTTPS and rate limits (see [Limitations](#-limitations)).
+- **Run it:** see [Getting started](#-getting-started). From `backend/`: `uvicorn app.main:app --host 127.0.0.1 --port 8000`.
 
 ---
 
@@ -389,7 +543,7 @@ sequenceDiagram
 
     U->>UI: Question
     UI->>API: question + recent turns + page context (IDs and settings only)
-    API->>API: validate context against the datasets; server-owned instructions
+    API->>API: validate context against the datasets, add server-owned instructions
     loop At most 4 tool calls
         API->>G: conversation + 17 tool declarations
         G-->>API: function_call(name, args)
@@ -400,7 +554,7 @@ sequenceDiagram
         API->>G: function_response(payload)
     end
     G-->>API: final answer
-    API->>API: check every figure against the tool results; strip links and HTML
+    API->>API: check every figure against the tool results, strip links and HTML
     API-->>UI: answer, sources, key figures, table/sparkline, model used, follow-ups
     Note over UI,API: While waiting, the panel polls GET /api/ai/chat/{id}/progress<br/>("Asking Gemini", the tool actually running, "Generating answer")
 ```
@@ -500,7 +654,7 @@ With Claude Code you can also run `claude mcp add greenpulse-ai -- <python> <pat
 
 ### Prerequisites
 
-- **Python 3.10 or newer** (tested with 3.12). The code uses `X | None` type hints, so Python 3.9 cannot import it.
+- **Python 3.10 or newer** (the development environment and CI use 3.13). The code uses `X | None` type hints, so Python 3.9 cannot import it.
 - **Node.js 20+** and npm (tested with Node 24.3).
 - Optional: a **Google Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey) for the AI Copilot.
 
@@ -551,6 +705,20 @@ No extra setup: it uses the backend virtual environment and data. See [MCP serve
 | Dashboard | http://127.0.0.1:5173 |
 | API | http://127.0.0.1:8000 |
 | Interactive API docs | http://127.0.0.1:8000/docs |
+
+### How the pieces run locally
+
+```mermaid
+flowchart LR
+    U["Browser"] -- "http://127.0.0.1:5173 (npm run dev)<br/>or :4173 (npm run preview)" --> V["Vite<br/>serves the React app"]
+    U -- "fetch · VITE_API_BASE_URL<br/>(default http://127.0.0.1:8000)" --> API["Uvicorn + FastAPI<br/>127.0.0.1:8000"]
+    API -- "HTTPS, cached 10 min" --> OM["Open-Meteo"]
+    API -- "HTTPS, only with the Copilot on" --> GEM["Google Gemini"]
+    CL["MCP client"] -- "stdio" --> MCP["python -m app.mcp_server"]
+    API & MCP --> FILES[("backend/data<br/>raw · ml · processed")]
+```
+
+The API and Vite bind to `127.0.0.1`, so neither is reachable from other machines; the MCP server talks over stdio and opens no port. The Gemini key stays in `backend/.env` on the server side.
 
 ### Configuration
 
@@ -631,7 +799,7 @@ The models are trained and tested offline by `python -m ml run` (campus models) 
 
 | # | Model | Method | Code | Saved output | Key result | In the app |
 |:-:|---|---|---|---|---|---|
-| M1 | Vegetation trend | Mann-Kendall + Sen's slope (annual), seasonal Kendall (monthly, 84 months per cell) | `ml/trends.py` | `cell_trends.csv`, `cell_monthly_trends.csv` | 30 significant annual declines where ~10 are expected by chance; 152 cells with a confirmed monthly decline; Sentinel-2 vs Landsat slopes agree (r = 0.84) | "Confirmed decline" criterion, "Real trend" layer |
+| M1 | Vegetation trend | Mann-Kendall + Sen's slope (annual), seasonal Kendall (monthly, 84 months per cell) | `ml/trends.py` | `cell_trends.csv`, `cell_monthly_trends.csv` | 30 significant annual declines where ~10 are expected by chance; 152 cells with a confirmed monthly decline; Sentinel-2 vs Landsat slopes agree (r = 0.84) | "Confirmed decline" criterion, "Annual trend" and "Monthly trend" layers |
 | M2 | Data-driven zones | K-Means (2 clusters), checked with GMM | `ml/clustering.py` | `cell_clusters.csv` | Clusters split cells by trajectory, not greenness; stable (ARI 0.96), near-zero match with the 5 drawn zones (ARI 0.03) | "Clusters" layer, cell profile |
 | M3 | Unusual cells | Isolation Forest | `ml/anomalies.py` | `cell_anomalies.csv` | 21 cells flagged; top-20 shortlist stable across seeds (Jaccard 0.93) | "Anomalies" layer, cell profile |
 | M4 | Next-season NDVI (hindcast of 2025) | Random Forest, gradient boosting, XGBoost (Colab) vs persistence | `ml/forecast.py` | `forecast_predictions_2025.csv` | Absolute NDVI: 9% better than persistence. Campus-relative NDVI: no model beats persistence (reported negative result) | Model card |
@@ -675,6 +843,8 @@ Generated at runtime in `backend/data/processed/` (git-ignored): `open_meteo_rec
 
 ## 📡 API reference
 
+While the backend runs, FastAPI's interactive documentation is at `http://127.0.0.1:8000/docs`. The modules behind these endpoints are in [FastAPI backend](#-fastapi-backend).
+
 | Method | Endpoint | Description |
 |:-:|---|---|
 | `GET` | `/` | Service status |
@@ -692,6 +862,9 @@ Generated at runtime in `backend/data/processed/` (git-ignored): `open_meteo_rec
 | `GET` | `/api/ml/summary`, `/api/ml/figures/{name}` | Model cards, key findings and figures |
 | `GET` | `/api/ml/details` | Everything the Models & Validation page shows: per-module metrics, baselines, holdouts, confusion matrices, cluster profiles, heat estimates, AHP and robustness |
 | `GET` | `/api/ml/integrity` | The integrity checks run on the saved model run, input fingerprints and library versions |
+| `GET` | `/api/ml/cells`, `/api/ml/cells/{cell_id}` | Per-cell results of every model: priority, robustness, trend, cluster, anomaly, heat, planned trees (404 for an unknown cell) |
+| `GET` | `/api/ml/plan?trees=` | The saved planting plan for a precomputed budget (404 lists the available budgets) |
+| `GET` | `/api/ml/figures` | The list of saved figures |
 | `GET` | `/api/trends/monthly?unit=campus\|zone\|cell&id=` | Monthly Sentinel-2 NDVI 2019–2025 (area-weighted over scored cells), climatology and seasonal-Kendall result |
 | `GET` | `/api/trends/lst?unit=campus\|zone\|cell&id=` | April–June Landsat land surface temperature by year, with the campus panel association |
 | `GET` | `/api/air/summary` | Air-quality models B1–B4: headline figures, drivers and baselines, fire trend, warning skill, trees, limits, sources (read-only; `status: "not_run"` if the results are missing) |
@@ -737,6 +910,26 @@ npm run test:e2e
 
 Playwright uses the locally installed Google Chrome (`channel: "chrome"`). To use Playwright's bundled Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium`. The E2E suite writes review screenshots to `review-screenshots/` (git-ignored).
 
+### Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`, with no secrets: the Gemini key is empty and the Copilot disabled.
+
+```mermaid
+flowchart LR
+    EV["pull request<br/>push to main"] --> BJ
+    EV --> FJ
+    subgraph BJ["Backend job · Ubuntu · Python 3.13"]
+        direction TB
+        B1["pip install -r requirements-dev.txt -r requirements-ml.txt<br/>-c requirements-lock.txt"] --> B2["Integrity of the committed run<br/>Part A + Part B, B3 linked"]
+        B2 --> B3["Scientific regression · hardening · provenance tests"]
+        B3 --> B4["All other backend tests<br/>(scripted Gemini, mocked Open-Meteo)"]
+    end
+    subgraph FJ["Frontend job · Ubuntu · Node 24"]
+        direction TB
+        F1["npm ci"] --> F2["npm run lint"] --> F3["npm run test (Vitest)"] --> F4["npm run build"]
+    end
+```
+
 ### Latest results (4 Dec 2026, active run `A-20261204T044447Z-7bb94a65f7` / `B-20261204T044451Z-1ed51c75cc`)
 
 | Suite | Result |
@@ -747,7 +940,7 @@ Playwright uses the locally installed Google Chrome (`channel: "chrome"`). To us
 | Playwright (workflow smoke 11, Copilot 5, axe WCAG A/AA 3, release acceptance 2) | **21 passed**, 0 accessibility violations in light and dark themes, overlays and phone layouts; B3 identical in the API, the Planting Optimizer, its CSV export and the Air Quality page for every budget |
 | Visual review | 9 pages × 6 widths (320, 390, 768, 1024, 1440, 1920 px) × 2 themes = 108 views per pass: applied theme, horizontal overflow, elements outside the viewport, console errors and failed requests checked automatically, plus a manual review. The manual review in this release pass found three polish defects (a comma splice, crowded axis labels, ASCII units) and, in the final screenshots, a land-cover caveat left over from the superseded run; all fixed. The final check on the released production build found none in 108 views |
 | Clean install | The release file set copied to an empty folder (no `.env`, virtual environment or `node_modules`), a new Python 3.13 virtual environment and `npm ci`, then the CI steps: see the integration report |
-| Continuous integration | [`.github/workflows/ci.yml`](.github/workflows/ci.yml): backend tests and integrity of the committed run, frontend lint, tests and build; no secrets, the Copilot stays offline. Runs on every pull request and on pushes to `main` |
+| Continuous integration | [`.github/workflows/ci.yml`](.github/workflows/ci.yml): backend tests and integrity of the committed run, frontend lint, tests and build; no secrets, the Copilot stays offline. On pull request #1 (4 Dec 2026) both jobs passed (integrity `ok` for both runs, backend 91 + 235 tests, frontend 151 tests and the build), and again on `main` after the merge |
 | Dependency audit | `npm audit` (full and `--omit=dev`): 0 vulnerabilities · `pip-audit` on `backend/requirements-lock.txt` (73 packages): no known vulnerabilities |
 
 The scientific regression tests (`backend/tests/test_scientific_regression.py`) check, among other things: AHP judgement validation, reciprocity and normalisation; that the committed weights are reproducible from the config; robust scaling; TOPSIS and rank-tie handling; seeded rank stability; MILP edge cases (no feasible site, budget below the minimum site, single zone with a cap); integrity tamper tests on a copy of the run (an edited priority, foreign weights, a plan over capacity, a changed input hash, a missing file → refused or flagged); that the API returns 503 for a mixed run; that the page data keeps negative results (the baseline that beats the selected model, "not forecasts of 2026", "not air temperature"); and that the Copilot answer checker reads thousands separators.
