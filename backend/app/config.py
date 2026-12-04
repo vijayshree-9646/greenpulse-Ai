@@ -37,6 +37,14 @@ CORS_ORIGINS = [
     if origin.strip()
 ]
 
+# Host names the API answers to (any port). The API is bound to 127.0.0.1 for the capstone demonstration; a request
+# naming another host (for example a DNS-rebinding page) is refused. This is not authentication: see app/security.py.
+ALLOWED_HOSTS = {
+    host.strip().lower().strip("[]")
+    for host in os.getenv("GREENPULSE_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
+    if host.strip()
+}
+
 # --- AI Copilot (Gemini). Secrets live only in backend/.env or the process environment. ---
 ENV_FILE = BASE_DIR / ".env"
 AI_DEFAULT_MODEL = "gemini-3.5-flash-lite"

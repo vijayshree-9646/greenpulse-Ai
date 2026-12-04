@@ -1,0 +1,82 @@
+{
+  "part": "B",
+  "run_id": "B-20261204T044451Z-1ed51c75cc",
+  "run_at_utc": "2026-12-04T04:44:51.127723+00:00",
+  "seed": 42,
+  "versions": {
+    "python": "3.13.12",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "sklearn": "1.6.1",
+    "scipy": "1.16.3",
+    "xgboost": "3.4.1",
+    "shap": "0.54.1",
+    "matplotlib": "3.11.2"
+  },
+  "threads": {
+    "OMP_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null
+  },
+  "input_hashes": {
+    "air_dataset.csv": "8b4639c500666d4042cda25ea1af52a9feab1aadae8a59d324760ffac0408a47",
+    "air_dataset_summary.json": "e70ea8ab193e64c709a0613b1890199c47b77a1c0bf0126980044dd2fea4ba0a",
+    "cams_daily.csv": "2ad320ca5334a2a28a3445570766aa34b92e240224f9dd0572a3f2c1e8d95839",
+    "fire_features_daily.csv": "39de7a715aa768677de5aa25c1227b6bc355ffe52b83cc2b84f51528a9ffe56f",
+    "gp_firms_fires_2018_2026.csv.gz": "90aa1ffaa65d06d362fcaf7730ebdc211d75f58c489baa7ff57d0611afe4c7e6",
+    "pm25_daily.csv": "1dfcdf98a01674d62aff103b006afebbeebcf63c6ab7690b0412dcc00a33c852",
+    "stations.csv": "46638906a94c8711f65d12fd553714dc021657900c2a457a5d40d695a9b078e7",
+    "weather_daily.csv": "f4d7f42000b8b39d1fcd4d8219061f720dbd4c1487166865cd415f01d863ea57",
+    "cpcb/2026-12-04-cpcb-aqi-daily-patiala-2018-2024.csv": "ba0b7a2bd0c13cc419c3a5c3dc825de6c450a1fb89e38d8f7b6315c553700b41",
+    "cpcb/2026-12-04-cpcb-aqi-hourly-patiala-2018-2024.csv": "5d6dc6862a18acfa4a4814488a821d9774d354b76600cc742e7eef1d6d707193",
+    "cpcb/2026-12-04-cpcb-daily-qc-2017-2026.csv": "01f9fbe94e5e1d9335a0eb78e48e28aefc87728c29f8a3c0023049a13f93770b",
+    "cpcb/2026-12-04-cpcb-hourly-raw-2017-2026.csv.gz": "857e54d92075456b2aae6b10a7d1064485e9ca6c6165342a656b993822f01eb3",
+    "cpcb/2026-12-04-cpcb-summary-2017-2026.json": "3181864b14a8ee3fc9f77f3eb459bb95160ea86abcf0a0bdc2386550ea58fa01"
+  },
+  "decision_dependency_hashes": {
+    "decision_summary.json": "a431b0d5b67691ac067b0043e9928c5b0c70c5aa8a15965b5e8992971ce0b430",
+    "planting_budget_curve.csv": "65625d82479e79cb44055766bbe93798044fbace015231e0a17c57bce24e3c4b",
+    "cells_landcover_classifier.csv": "10096f8da6ff7b80fcd54185129c4714ab4feefe2cf6e1997921cdb150464f79"
+  },
+  "decision_run_id": "A-20261204T044447Z-7bb94a65f7",
+  "code_sha256": {
+    "files": {
+      "__init__.py": "99ecf159d80cca84232eefa291ad10ba5cbcf0fb3f73d8761193be5e3e7107c4",
+      "__main__.py": "c68638f65d60127f9a53e6ca786b4f8081c4d31d3cf634b17fc06b204a97c49a",
+      "air_benefit.py": "760f7e446d85c8dbcdb5f4923c63c8692dd9105fbc621aa177573be8e46404d8",
+      "air_data.py": "b494020d61c824e901cb1025242033ec8400987f5d24ff479e6d7431334d3bf5",
+      "air_models.py": "07b6eca3ba8917594a0b8768022dd0ae8ceb531315aeb54965f6892c94203c06",
+      "anomalies.py": "752c5c7fcf5230c48ad843b9bd8e21311f3722026ae7f5375cc8f748887b5b34",
+      "audit.py": "99ab0d9be40908b89995eae67b313ae36068b96feaf207b348b3073fce121cd9",
+      "clustering.py": "9fdacde8a52392d03e22dc7d70889f436a81ecae8a118b9e9b4d163dbb317237",
+      "config.py": "17882742a0e6b9ded11d230d96af6c35d0b3ff34b168749bef45b108e39d89ff",
+      "data.py": "f0c6b285a347023641daa209986692c02be817b2fde9750875bb8ec75be2341a",
+      "decision.py": "6763279b718b470cb0f1cd5d815650c165fd91258af1e2c08f281a4aa07c7cd1",
+      "figures.py": "a421713bb6437e03fe8e4b1a0069207715a6ed26e413f6a2255e25d70b9d6875",
+      "forecast.py": "d6638ea690ec5e56f712d8fbc2f2391f096532a2f036f818227be4ced88f1725",
+      "gee_models.py": "1a6ebdb02c38874595b927d11ec42d4175d38789ebba0ab34a328fafb9236c87",
+      "models.py": "7f29e81d98437f145225416849172b6ac3ae7a5cd8510d439135e0706eeba20c",
+      "pipeline.py": "3512ccaa639fdf71d8a51e2686679d94c11130f8a916bc1f71bf375ab03e6235",
+      "planting_baselines.py": "ccb4ebbc5a31dda8345731e918d04544296c766a321cc366074b97a788023a31",
+      "provenance.py": "f25ceb3882a10bef974d20a1f6cd43e92e7efd49d942181bdfdc8c3613fc9a76",
+      "trends.py": "84194e0ca9a7f5b37ac2d5920e87cc1681828cfd39a0a3c9f5f90aa6270486b1"
+    },
+    "combined": "67011c2641984b36df5836d975c12ab0d0f755676cd81dba613d1877dfc9edd5"
+  },
+  "finished_at_utc": "2026-12-04T04:46:32.822097+00:00",
+  "output_hashes": {
+    "air_summary.json": "b182dd5dfb6eb6d55dcd459bdcc70d9c5c8a70157847daeeed6310200125252b",
+    "air_pm25_holdout_2026.csv": "8b6a52c7efb90b681d4d24388fdaa9a81bd7680244bb626fd1dab6cd5840b49e",
+    "air_warning_holdout_2026.csv": "a5a149016b175478f635ca9fba10dbab04473bad668e646719069612a13d90b3",
+    "air_burn_season_by_year.csv": "63b53eab0a03f193e75afc2ec625d23437e4eab95688fffebcce70f12d5de54e"
+  },
+  "figure_hashes": {
+    "figures/20_patiala_pm25_fires_2026.png": "ea401bc4b576c767cb3c907acb3eb5763f59b69ac6e0e57b95f00c9d1dfc1ad4",
+    "figures/21_pm25_model_vs_baselines.png": "0352b365468270d92303b13e8360b20f927d8226dbf40e329c41d9b6dfdcd539",
+    "figures/22_fire_contribution_by_season.png": "a33b4bf58ff3f718b42527edf3b97664f9b453081c38cb6bc90e3ae69893790b",
+    "figures/23_smoke_warning_skill.png": "807f368b5538a5b22b3ffe19e66a48a2d86aa6766ce64c1f0c49f889673ab640",
+    "figures/24_fires_vs_smoke_trend.png": "0bb3fc0a8f1d14085a572e1dc45dc0faa1c3620ec9f558be5b9a7f10730f87c8"
+  },
+  "hashing": "SHA-256; CSV and JSON are hashed with LF line endings"
+}

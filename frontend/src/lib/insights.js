@@ -77,7 +77,7 @@ export function buildInsights(ranking = [], cellFeatures = []) {
       zoneId: leadId ?? null,
       location: leadZone ? `Most in ${zoneLabel(leadZone)} (${byZone[leadId]})` : "No confirmed decline",
       tone: "high",
-      detail: "Decline counts only where the monthly seasonal-Kendall test is significant and the annual Sen slope is also negative. The trend test does not identify a cause.",
+      detail: "Decline counts only where the monthly seasonal-Kendall test is significant and the annual Sen slope is also negative. The count leans on the campus-wide low of 2024: with 2019–2023 alone far fewer cells decline (Models & Validation · Trends). The test does not identify a cause.",
       evidence: ["confirmed_decline_flag", "cell_monthly_trends.csv", "cell_trends.csv"],
     });
   }
@@ -126,7 +126,7 @@ export function buildInsights(ranking = [], cellFeatures = []) {
       location: zonesWithPotential.length ? zonesWithPotential.join(", ") : "No cells with mapped potential",
       tone: "low",
       detail: bestPlantable
-        ? `Highest share: ${bestPlantable.record.cell_id} (${formatPercent(bestPlantable.value)}). Mapped potential is a land-cover indicator, not a validated planting site — field review is required.`
+        ? `Highest share: ${bestPlantable.record.cell_id} (${formatPercent(bestPlantable.value)}). Dynamic World labels most campus cells as entirely built, so this count is small; the project's own land-cover classifier finds much more open ground (Models & Validation · Land cover). Both are screening indicators, not validated planting sites: field review is required.`
         : "No 50 m cell has a mapped potential-plantable share above zero.",
       evidence: ["potential_plantable_percent > 0", "thapar_50m_master_current_2025.csv"],
     });

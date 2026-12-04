@@ -26,6 +26,7 @@ const AirQualityView = lazy(() => import("./components/air-quality/AirQualityVie
 const ComparisonView = lazy(() => import("./components/comparison/ComparisonView"));
 const ScenarioLab = lazy(() => import("./components/scenario/ScenarioLab"));
 const ModelsView = lazy(() => import("./components/models/ModelsView"));
+const PlantingOptimizer = lazy(() => import("./components/planning/PlantingOptimizer"));
 const InsightsView = lazy(() => import("./components/insights/InsightsView"));
 const ReportView = lazy(() => import("./components/report/ReportView"));
 
@@ -55,6 +56,7 @@ export default function App() {
   const [compareSelection, setCompareIds] = useState(null);
   const [scenarioWeights, setScenarioWeights] = useState(null);
   const [planBudget, setPlanBudget] = useState(null);
+  const [modelSection, setModelSection] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tourStep, setTourStep] = useState(null);
   const [seenRevision, setSeenRevision] = useState(route.revision);
@@ -203,6 +205,8 @@ export default function App() {
     compareIds,
     scenarioWeights,
     officialWeights: official,
+    plantingBudget: activeBudget,
+    modelSection,
   };
 
   const startTour = () => {
@@ -283,6 +287,12 @@ export default function App() {
           refreshError={live.error}
           online={online}
           onRefresh={() => refresh(true)}
+          plan={planState.plan}
+          planStatus={planState.status}
+          budgets={planBudgets}
+          budget={activeBudget}
+          onBudgetChange={setPlanBudget}
+          onNavigate={navigate}
         />
       );
       break;
@@ -297,18 +307,27 @@ export default function App() {
           method={engine?.method}
           weights={weights}
           onWeightsChange={setScenarioWeights}
-          planBudgets={planBudgets}
-          planBudget={activeBudget}
-          onPlanBudgetChange={setPlanBudget}
-          planState={planState}
-          zoneNames={zoneNames}
-          onShowPlanOnMap={showPlanOnMap}
           onOpenCell={openZone}
         />
       );
       break;
+    case "planting":
+      content = (
+        <PlantingOptimizer
+          budgets={planBudgets}
+          budget={activeBudget}
+          onBudgetChange={setPlanBudget}
+          planState={planState}
+          zoneNames={zoneNames}
+          onShowOnMap={showPlanOnMap}
+          onShowCell={openZone}
+          onNavigate={navigate}
+          engineAvailable={engine ? engine.available !== false : true}
+        />
+      );
+      break;
     case "models":
-      content = <ModelsView method={engine?.method} />;
+      content = <ModelsView method={engine?.method} onSectionChange={setModelSection} onNavigate={navigate} onOpenCell={openZone} zoneNames={zoneNames} />;
       break;
     case "insights":
       content = (

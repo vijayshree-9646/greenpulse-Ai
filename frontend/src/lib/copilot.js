@@ -5,6 +5,7 @@
  */
 import { VIEW_TITLES } from "../components/layout/navigation";
 import { LAYER_CONFIGS } from "../components/map/layerConfig";
+import { AIR_SECTIONS } from "./air";
 import { CRITERIA } from "./constants";
 import { scenarioMatchesOfficial, weightsToPercent } from "./scenario";
 
@@ -12,8 +13,16 @@ export const MAX_MESSAGE_CHARS = 2000;
 export const DATA_USE_NOTICE =
   "When you ask a question, the question, the last few conversation turns and a short description of the current page are sent to Google Gemini. The API key stays on the GreenPulse backend, and conversations are kept only in this tab's memory.";
 const MAX_HISTORY_CHARS = 4000;
-const TREND_LABELS = { sentinel: "Sentinel-2", landsat: "Landsat" };
-const METRIC_LABELS = { ndvi: "NDVI", green: "Green cover" };
+const TREND_LABELS = { sentinel: "Sentinel-2", landsat: "Landsat", monthly: "Monthly NDVI", lst: "Summer LST" };
+const METRIC_LABELS = { ndvi: "NDVI", green: "Green cover", lst: "Surface temperature" };
+const MODEL_SECTION_LABELS = {
+  overview: "Overview", integrity: "Provenance", audit: "Data audit", trends: "Trends", forecast: "Forecast", clusters: "Clusters",
+  anomalies: "Anomalies", landcover: "Land cover", heat: "Heat", decision: "Decision engine", planting: "Planting optimiser",
+  "air-drivers": "B1 drivers", "air-trend": "B4 fire trend", "air-warning": "B2 warning", "air-trees": "B3 trees", figures: "Figures",
+};
+const AIR_SECTION_LABELS = Object.fromEntries(AIR_SECTIONS.map((section) => [section.id, section.label]));
+/** Pages whose view depends on the selected planting plan. */
+const PLAN_PAGES = new Set(["planting", "air-quality"]);
 
 export function createRequestId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -34,6 +43,8 @@ export function buildCopilotContext({
   compareIds = [],
   scenarioWeights = null, // null until the user changes a Scenario Lab weight
   officialWeights,
+  plantingBudget = null,
+  modelSection = null,
   viewContext = {},
 }) {
   const context = { page: view };
@@ -50,6 +61,10 @@ export function buildCopilotContext({
   if (view === "compare" && compareIds.length) context.compare_zone_ids = compareIds.slice(0, 3).map(String);
   if (view === "air-quality" && viewContext.air?.range) context.air_quality_range_hours = viewContext.air.range;
   if (view === "air-quality" && viewContext.air?.station) context.air_quality_station = viewContext.air.station;
+  if (view === "air-quality" && AIR_SECTION_LABELS[viewContext.air?.section]) context.air_section = viewContext.air.section;
+  // The selected plan is shared across pages; the Air Quality page links its tree estimate to it.
+  if (PLAN_PAGES.has(view) && Number.isInteger(Number(plantingBudget)) && Number(plantingBudget) > 0) context.planting_budget = Number(plantingBudget);
+  if (view === "models" && modelSection && MODEL_SECTION_LABELS[modelSection]) context.model_section = modelSection;
   // The Scenario Lab page always shares its weights; other pages only once they differ from official.
   const modified = Boolean(scenarioWeights) && Boolean(officialWeights) && !scenarioMatchesOfficial(scenarioWeights, officialWeights);
   const shared = view === "scenario" ? scenarioWeights ?? (officialWeights && weightsToPercent(officialWeights)) : modified ? scenarioWeights : null;
@@ -75,7 +90,10 @@ export function contextChips(context, zoneNames = new Map()) {
   if (context.compare_zone_ids?.length) chips.push({ key: "compare", label: `Comparing ${context.compare_zone_ids.join(", ")}` });
   if (context.air_quality_range_hours) chips.push({ key: "range", label: `Range ${context.air_quality_range_hours === 168 ? "7D" : `${context.air_quality_range_hours}H`}` });
   if (context.air_quality_station) chips.push({ key: "station", label: `Monitor: ${context.air_quality_station}` });
+  if (context.air_section) chips.push({ key: "air-section", label: `Section: ${AIR_SECTION_LABELS[context.air_section]}` });
   if (context.scenario_weights) chips.push({ key: "scenario", label: "Scenario weights (hypothetical)", tone: "experimental" });
+  if (context.planting_budget) chips.push({ key: "budget", label: `${context.planting_budget}-tree plan` });
+  if (context.model_section) chips.push({ key: "section", label: `Section: ${MODEL_SECTION_LABELS[context.model_section]}` });
   return chips;
 }
 
@@ -97,13 +115,23 @@ export function starterQuestions(context) {
   } else if (page === "trends") {
     specific = ["How has vegetation changed between 2018 and 2025?", "Why are Sentinel-2 and Landsat shown separately?"];
   } else if (page === "air-quality") {
-    specific = ["How much of the October-November PM2.5 comes from crop fires?", "Have fewer crop fires meant cleaner air?", "Will the air be unhealthy tomorrow?", "Does air quality affect the priority?"];
+    specific = context.air_section === "warning"
+      ? ["How well did the next-day exceedance warning do in Oct-Nov 2026?", "Did the model beat assuming the next day matches the issue day?"]
+      : context.air_section === "trees"
+        ? [context.planting_budget ? `How much PM2.5 could the ${context.planting_budget}-tree plan deposit?` : "How much PM2.5 could the planting plan deposit?", "Would planting trees lower PM2.5 on campus?"]
+        : ["How sensitive is the PM2.5 model to crop-fire inputs?", "Have fewer crop fires meant cleaner air?", "How was the PM2.5 model tested?", "Does air quality affect the priority?"];
   } else if (page === "compare") {
     specific = [context.compare_zone_ids?.length >= 2 ? `Compare ${context.compare_zone_ids.join(" and ")}.` : "Compare the North-West and South-West zones.", "Which criterion explains the priority gap?"];
   } else if (page === "scenario") {
     specific = ["What changed in my Scenario Lab?", "Where would 200 trees go in the planting plan?"];
+  } else if (page === "planting") {
+    specific = [context.planting_budget ? `Explain the ${context.planting_budget}-tree planting plan.` : "Explain the planting plan.", "How does the plan compare with a feasible greedy plan?"];
   } else if (page === "models") {
-    specific = ["How were the models validated?", "Is the cooling effect causal?"];
+    specific = context.model_section === "forecast"
+      ? ["Is the 2025 result a forecast of 2026?", "Which forecast models beat persistence?"]
+      : context.model_section === "landcover"
+        ? ["Why does the logistic baseline score higher?", "How does our classifier compare with Dynamic World?"]
+        : ["How were the models validated?", "Is the cooling effect causal?"];
   } else if (page === "insights" || page === "report") {
     specific = ["What is the difference between NDVI and NDBI?", "Why shouldn't we use these results as proof of causation?"];
   } else if (zone) {

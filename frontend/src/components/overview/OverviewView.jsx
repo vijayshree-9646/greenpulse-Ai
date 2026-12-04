@@ -7,6 +7,7 @@ import Badge from "../common/Badge";
 import { Alert, PageHeader, Panel, SectionTitle, Skeleton, StatTile } from "../common/Primitives";
 import CriteriaBar, { CriteriaLegend } from "../charts/CriteriaBar";
 import InsightCards from "../insights/InsightCards";
+import AirPreview from "./AirPreview";
 
 const CRITERION_LABELS = new Map(CRITERIA.map((criterion) => [criterion.key, criterion.label]));
 
@@ -90,13 +91,13 @@ export default function OverviewView({
 
   return (
     <div className="view view--overview">
-      <section className="hero" aria-labelledby="overview-title">
+      <section className="hero contour-bg" aria-labelledby="overview-title">
         <div className="hero__copy">
           <PageHeader
             id="overview-title"
             eyebrow={`${CAMPUS.name} · ${CAMPUS.city}`}
             title="Where greening helps the campus most"
-            description="Summer heat, vegetation deficit, confirmed NDVI decline and built-up surfaces, weighted with AHP, rank every 50 m cell of the TIET campus. Validated models and a planting optimiser turn the ranking into decision support."
+            description="Summer heat, vegetation deficit, confirmed NDVI decline and built-up surfaces, weighted with AHP, rank every 50 m cell of the TIET campus. Models tested against simple baselines, and a planting optimiser, turn the ranking into decision support for ground review."
           />
           <div className="hero__meta" aria-label="Study area">
             <span><MapPin size={14} aria-hidden="true" />{CAMPUS.latitude.toFixed(3)}° N, {CAMPUS.longitude.toFixed(3)}° E</span>
@@ -198,7 +199,7 @@ export default function OverviewView({
               <div><dt>Model run</dt><dd>{method.run_at_utc ? new Date(method.run_at_utc).toLocaleDateString() : "—"}</dd></div>
             </dl>
             <button type="button" className="button button--link" onClick={() => onNavigate("models")}>
-              Models &amp; validation <ArrowRight size={14} aria-hidden="true" />
+              Models &amp; Validation <ArrowRight size={14} aria-hidden="true" />
             </button>
           </Panel>
           <Panel aria-labelledby="satellite-status-title">
@@ -231,6 +232,7 @@ export default function OverviewView({
               <p className="inline-error" role="alert">Refresh failed: {freshness.refreshError} The values above are from the last successful load.</p>
             )}
             <p className="fine-print">Modelled estimates near TIET campus, not campus sensor readings. Regional context only: PM does not affect priority.</p>
+            <AirPreview onNavigate={onNavigate} />
           </Panel>
         </div>
       </div>

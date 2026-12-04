@@ -34,3 +34,9 @@ export function percentChange(baseline, current) {
   if (from === null || to === null || from === 0) return null;
   return ((to - from) / Math.abs(from)) * 100;
 }
+
+/** Whole number with thousands separators (en-IN), e.g. 18564 -> "18,564". */
+export function formatCount(value, { fallback = "N/A" } = {}) {
+  const parsed = toNumber(value);
+  return parsed === null ? fallback : Math.round(parsed).toLocaleString("en-IN");
+}

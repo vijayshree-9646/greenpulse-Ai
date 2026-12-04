@@ -105,9 +105,31 @@ export function getPlan(trees, options) {
   return request(`/api/plan?trees=${encodeURIComponent(trees)}`, options);
 }
 
+/** Optimiser vs constraint-matched baselines at every precomputed budget (independently validated). */
+export function getPlanFairComparison(options) {
+  return request("/api/plan/fair-comparison", { timeoutMs: 30000, ...options });
+}
+
 /** Model cards, validation metrics and figures for the "Models & validation" page. */
 export function getMlSummary(options) {
   return request("/api/ml/summary", options);
+}
+
+/** Structured per-module results of the saved ML run (Models & Validation page). */
+export function getMlDetails(options) {
+  return request("/api/ml/details", { timeoutMs: 30000, ...options });
+}
+
+/** Provenance and integrity checks of the saved ML run. */
+export function getMlIntegrity(options) {
+  return request("/api/ml/integrity", options);
+}
+
+/** Monthly Sentinel-2 NDVI or summer Landsat LST for the campus, a zone or one scored cell. */
+export function getTrendSeries(kind, unit = "campus", id = null, options) {
+  const params = new URLSearchParams({ unit });
+  if (id) params.set("id", id);
+  return request(`/api/trends/${kind === "lst" ? "lst" : "monthly"}?${params.toString()}`, options);
 }
 
 export function mlFigureUrl(name) {
@@ -121,7 +143,7 @@ export function getAirSummary(options) {
   return request("/api/air/summary", options);
 }
 
-/** Daily Oct-Nov 2026 series (unseen season) for one monitor, matched by part of its name. */
+/** Daily Oct-Nov 2026 holdout series for one monitor (model trained on days to 30 Sep 2026), matched by name. */
 export function getAirSeason(station, options) {
   return request(`/api/air/season?station=${encodeURIComponent(station)}`, options);
 }
@@ -130,9 +152,19 @@ export function getAirBurnSeasons(options) {
   return request("/api/air/burn-seasons", options);
 }
 
-/** Next-day unhealthy-air probability for the latest day in the dataset (not a live forecast). */
+/** Historical next-day exceedance evaluation (issue and target dates in the past; not a live forecast). */
 export function getAirWarning(options) {
   return request("/api/air/warning", options);
+}
+
+/** Monitoring network: verified monitors, their coverage and the assembled-vs-modelling data audit. */
+export function getAirNetwork(options) {
+  return request("/api/air/network", options);
+}
+
+/** Conditional PM2.5 deposition for one precomputed planting plan (driven by its allocated trees). */
+export function getAirTrees(trees, options) {
+  return request(`/api/air/trees?trees=${encodeURIComponent(trees)}`, options);
 }
 
 // ---- AI Copilot (the Gemini key never reaches the browser; the backend calls Gemini) ----

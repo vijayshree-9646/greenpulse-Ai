@@ -6,10 +6,11 @@ import { buildSeries, summarizeSeries, zoneLabel } from "../../lib/analysis";
 import { dateStamp, downloadText, EXPORT_DISCLAIMER, safeFilename, toCsv } from "../../lib/csv";
 import { formatNumber, formatPercent } from "../../lib/numbers";
 import { Alert, EmptyState, PageHeader, Panel, SegmentedControl, Skeleton, StatTile } from "../common/Primitives";
+import SeasonalPanels from "./SeasonalPanels";
 import TrendChart from "../charts/TrendChart";
 
 const SOURCE_NOTES = {
-  sentinel: "Sentinel-2 seasonal composites from the same season each year, compared like-for-like. Primary vegetation source.",
+  sentinel: "Sentinel-2 October–December composites, the same season every year so years compare like for like. Primary vegetation source.",
   landsat: "Landsat annual composites at coarser resolution. Secondary long-term context — a different sensor and compositing period, so values are not directly comparable with Sentinel-2.",
 };
 
@@ -214,6 +215,7 @@ export default function TrendsView({ zoneHistory, landsat, cells, ranking, selec
         )}
         <p className="source-note"><Info size={14} aria-hidden="true" />{SOURCE_NOTES[dataset]}</p>
       </Panel>
+      <SeasonalPanels zoneId={zoneId} zoneName={zones.find(([id]) => id === String(zoneId))?.[1]} cellId={unit === "cell" ? cellId : null} />
     </div>
   );
 }

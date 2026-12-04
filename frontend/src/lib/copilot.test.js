@@ -11,6 +11,12 @@ describe("Copilot page context", () => {
     expect(buildCopilotContext({ ...base, view: "compare" })).toEqual({ page: "compare", compare_zone_ids: ["Z01", "Z05"] });
     expect(buildCopilotContext({ ...base, view: "air-quality", viewContext: { air: { range: 48 } } })).toEqual({ page: "air-quality", air_quality_range_hours: 48 });
     expect(buildCopilotContext({ ...base, view: "air-quality", viewContext: { air: { range: 24, station: "Patiala" } } })).toEqual({ page: "air-quality", air_quality_range_hours: 24, air_quality_station: "Patiala" });
+    // The Air Quality page shares the section in view and the selected plan its tree estimate follows.
+    expect(buildCopilotContext({ ...base, view: "air-quality", plantingBudget: 100, viewContext: { air: { range: 24, station: "Khanna", section: "trees" } } })).toEqual({
+      page: "air-quality", air_quality_range_hours: 24, air_quality_station: "Khanna", air_section: "trees", planting_budget: 100,
+    });
+    expect(buildCopilotContext({ ...base, view: "air-quality", viewContext: { air: { range: 24, section: "nope" } } })).not.toHaveProperty("air_section");
+    expect(buildCopilotContext({ ...base, view: "overview", plantingBudget: 100 })).not.toHaveProperty("planting_budget");
     expect(buildCopilotContext({ ...base, view: "models", selectedCellId: "C_1,2" })).toEqual({ page: "models" });
     expect(buildCopilotContext({ ...base, view: "trends", selectedZoneId: "Z03", selectedCellId: "C_9,9", viewContext: { trends: { dataset: "landsat", unit: "zone", metric: "green" } } })).toEqual({
       page: "trends", zone_id: "Z03", trend_dataset: "landsat", trend_unit: "zone", trend_metric: "green",
@@ -29,7 +35,7 @@ describe("Copilot page context", () => {
     const chips = contextChips({ page: "map", zone_id: "Z01", map_layer: "ndvi", scenario_weights: {} }, new Map([["Z01", "North-West Zone"]]));
     expect(chips.map((chip) => chip.label)).toEqual(["Spatial Explorer", "Z01 · North-West Zone", "Layer: NDVI", "Scenario weights (hypothetical)"]);
     expect(contextChips({ page: "map", map_layer: "priority" }).map((chip) => chip.label)).toContain("Layer: Cell priority");
-    expect(contextChips({ page: "models" })[0].label).toBe("Models & validation");
+    expect(contextChips({ page: "models" })[0].label).toBe("Models & Validation");
     expect(starterQuestions({ page: "map", zone_id: "Z01" })[0]).toBe("Explain the zone I have selected.");
     expect(starterQuestions({ page: "scenario" })).toContain("What changed in my Scenario Lab?");
     expect(starterQuestions({ page: "insights" })).toContain("What is the difference between NDVI and NDBI?");
@@ -42,6 +48,10 @@ describe("Copilot page context", () => {
     expect(starterQuestions({ page: "models" })).toContain("How were the models validated?");
     expect(starterQuestions({ page: "air-quality" })).toContain("Have fewer crop fires meant cleaner air?");
     expect(contextChips({ page: "air-quality", air_quality_station: "Khanna" }).map((chip) => chip.label)).toContain("Monitor: Khanna");
+    expect(contextChips({ page: "air-quality", air_section: "warning", planting_budget: 200 }).map((chip) => chip.label)).toEqual(["Air Quality", "Section: Historical warning", "200-tree plan"]);
+    expect(starterQuestions({ page: "air-quality", air_section: "warning" }).join(" ")).not.toMatch(/tomorrow/i);
+    expect(starterQuestions({ page: "air-quality", air_section: "trees", planting_budget: 100 })[0]).toBe("How much PM2.5 could the 100-tree plan deposit?");
+    expect(starterQuestions({ page: "planting" }).join(" ")).not.toMatch(/below greedy/);
     for (const page of ["overview", "map", "trends", "air-quality", "compare", "scenario", "models", "insights", "report"]) {
       expect(starterQuestions({ page })).toHaveLength(4);
     }

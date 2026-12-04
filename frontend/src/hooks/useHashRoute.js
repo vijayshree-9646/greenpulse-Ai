@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
-export const VIEW_IDS = ["overview", "map", "trends", "air-quality", "compare", "scenario", "models", "insights", "report"];
+export const VIEW_IDS = ["overview", "map", "trends", "air-quality", "compare", "scenario", "planting", "models", "insights", "report"];
 
-// Old links keep working: the ML Intelligence page became "Models & validation".
-const ROUTE_ALIASES = { ml: "models" };
+// Old links keep working: the ML Intelligence page became "Models & Validation", and the Planning
+// group opens on the Scenario Lab.
+const ROUTE_ALIASES = { ml: "models", planning: "scenario", optimizer: "planting", "planting-optimizer": "planting" };
 
 /** Parse "#/map?zone=Z01&layer=ndvi" into { view, params }. Unknown views fall back to overview. */
 export function parseHash(hash) {

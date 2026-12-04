@@ -5,9 +5,10 @@ Oct-Dec NDVI in year t better than "same as last year" (persistence)?
 
 Two targets:
   * absolute  - NDVI_t
-  * relative  - NDVI_t minus the campus mean of year t. Removes campus-wide
-                shifts (e.g. 2024) and asks which cells will under- or
-                over-perform the campus.
+  * relative  - campus-relative NDVI: NDVI_t minus the campus mean of year t.
+                Removes campus-wide shifts (e.g. 2024) and asks which cells
+                will under- or over-perform the campus. It is NOT a
+                year-on-year change.
 
 Protocol (fixed before looking at results):
   * rows = cell x target year; features use only years <= t-1 (no leakage)
@@ -15,7 +16,10 @@ Protocol (fixed before looking at results):
   * final test on 2025 once (refit on 2020-2024)
   * baselines: persistence and historical mean
   * paired bootstrap CI for "model MAE - persistence MAE"
-  * spatial-block holdout on 2025 for generalisation to unseen locations
+  * spatial-block holdout on 2025 for generalisation to unseen locations; the
+    model family and configuration are re-selected inside each fold without the
+    held-out blocks, and a block bootstrap gives the interval for its skill
+  * these are retrospective predictions of 2025 (hindcasts), not 2026 forecasts
 """
 
 from __future__ import annotations
@@ -33,6 +37,10 @@ FIRST_TARGET_YEAR = 2020
 VALIDATION_YEAR = 2024
 TEST_YEAR = 2025
 SPATIAL_BLOCK_M = 150  # 3 x 3 cells
+TARGET_DEFINITIONS = {
+    "absolute": "Oct-Dec Sentinel-2 NDVI of the cell in the target year",
+    "relative": "campus-relative NDVI: the cell's NDVI minus the campus mean of the same year (not a year-on-year change)",
+}
 
 
 def _sen(years, values) -> float:
@@ -141,15 +149,78 @@ def _select_and_test(rows: pd.DataFrame, features: list[str], target_name: str =
     return results, predictions, fitted[best][0]
 
 
-def _spatial_holdout(rows: pd.DataFrame, features: list[str], coords: pd.DataFrame, model_name: str) -> dict:
-    """Train on 2020-2024 rows of some blocks, test on 2025 rows of held-out blocks."""
+def _blocks(rows: pd.DataFrame, coords: pd.DataFrame) -> np.ndarray:
+    xy = coords.reindex(rows["cell_id"])
+    return (np.floor(xy["x_m"].to_numpy() / SPATIAL_BLOCK_M).astype(int) * 100000
+            + np.floor(xy["y_m"].to_numpy() / SPATIAL_BLOCK_M).astype(int))
+
+
+def block_bootstrap_mae_difference(y, pred_a, pred_b, blocks, runs: int = 2000, seed: int = config.SEED) -> dict:
+    """MAE(a) - MAE(b) with a 95% interval from resampling whole spatial blocks (neighbouring cells are not independent)."""
+    y, a, b = (np.asarray(v, float) for v in (y, pred_a, pred_b))
+    blocks = np.asarray(blocks)
+    ea, eb = np.abs(a - y), np.abs(b - y)
+    ids = np.unique(blocks)
+    members = [np.flatnonzero(blocks == g) for g in ids]
+    rng = np.random.default_rng(seed)
+    diffs = np.empty(runs)
+    for i in range(runs):
+        idx = np.concatenate([members[j] for j in rng.integers(0, len(ids), len(ids))])
+        diffs[i] = ea[idx].mean() - eb[idx].mean()
+    lo, hi = np.percentile(diffs, [2.5, 97.5])
+    return {"mae_difference": float(ea.mean() - eb.mean()), "ci95": [float(lo), float(hi)], "blocks": int(len(ids)),
+            "a_better_with_95pct_confidence": bool(hi < 0), "b_better_with_95pct_confidence": bool(lo > 0)}
+
+
+def _select_on_validation(train_sel: pd.DataFrame, val: pd.DataFrame, features: list[str]) -> tuple[str, int, float]:
+    """Pick the family and configuration with the lowest 2024 validation MAE (used inside spatial folds)."""
+    best = None
+    Xs, Xv = _fill(train_sel, val, features)
+    for name, candidates in regressor_grid().items():
+        for i, est in enumerate(candidates):
+            mae = metrics(val["target"], clone(est).fit(Xs, train_sel["target"]).predict(Xv))["mae"]
+            if best is None or mae < best[2]:
+                best = (name, i, mae)
+    return best
+
+
+def _spatial_holdout_reselected(rows: pd.DataFrame, features: list[str], coords: pd.DataFrame) -> dict:
+    """Unseen-location test with no information from the held-out blocks anywhere in training or selection."""
     from sklearn.model_selection import GroupKFold
 
-    est = regressor_grid()[model_name][0]
-    xy = coords.reindex(rows["cell_id"])
-    block = (np.floor(xy["x_m"].to_numpy() / SPATIAL_BLOCK_M).astype(int) * 100000
-             + np.floor(xy["y_m"].to_numpy() / SPATIAL_BLOCK_M).astype(int))
-    rows = rows.assign(block=block)
+    rows = rows.assign(block=_blocks(rows, coords))
+    test_rows = rows[rows["target_year"] == TEST_YEAR]
+    preds = pd.Series(np.nan, index=test_rows.index)
+    chosen = []
+    for _, test_idx in GroupKFold(n_splits=5).split(test_rows, groups=test_rows["block"]):
+        held = set(test_rows.iloc[test_idx]["block"])
+        keep = rows[~rows["block"].isin(held)]
+        name, i, _ = _select_on_validation(keep[keep["target_year"] < VALIDATION_YEAR],
+                                           keep[keep["target_year"] == VALIDATION_YEAR], features)
+        train = keep[keep["target_year"] < TEST_YEAR]
+        test = test_rows.iloc[test_idx]
+        Xtr, Xte = _fill(train, test, features)
+        preds.loc[test.index] = clone(regressor_grid()[name][i]).fit(Xtr, train["target"]).predict(Xte)
+        chosen.append({"model": name, "config_index": int(i)})
+    y, pers, blocks = test_rows["target"], test_rows["persistence"], test_rows["block"]
+    return {"selection": "family and configuration re-selected in every fold on 2024 validation rows of the training blocks only",
+            "block_size_m": SPATIAL_BLOCK_M, "folds": 5, "chosen_per_fold": chosen,
+            "model_mae": metrics(y, preds)["mae"], "persistence_mae": metrics(y, pers)["mae"],
+            "vs_persistence_block_bootstrap": block_bootstrap_mae_difference(y, preds, pers, blocks)}
+
+
+def _spatial_holdout(rows: pd.DataFrame, features: list[str], coords: pd.DataFrame, model_name: str,
+                     config_index: int = 0) -> dict:
+    """Train on 2020-2024 rows of some blocks, test on 2025 rows of held-out blocks.
+
+    Uses the same configuration that was selected on the 2024 validation year (``config_index``).
+    """
+    from sklearn.model_selection import GroupKFold
+
+    candidates = regressor_grid()[model_name]
+    config_index = min(max(int(config_index), 0), len(candidates) - 1)
+    est = candidates[config_index]
+    rows = rows.assign(block=_blocks(rows, coords))
     test_rows = rows[rows["target_year"] == TEST_YEAR]
     maes, pers = [], []
     for train_idx, test_idx in GroupKFold(n_splits=5).split(test_rows, groups=test_rows["block"]):
@@ -160,8 +231,9 @@ def _spatial_holdout(rows: pd.DataFrame, features: list[str], coords: pd.DataFra
         pred = clone(est).fit(Xtr, train["target"]).predict(Xte)
         maes.append(metrics(test["target"], pred)["mae"])
         pers.append(metrics(test["target"], test["persistence"])["mae"])
-    return {"model": model_name, "block_size_m": SPATIAL_BLOCK_M, "folds": 5,
-            "model_mae_mean": float(np.mean(maes)), "persistence_mae_mean": float(np.mean(pers))}
+    return {"model": model_name, "config_index": int(config_index), "block_size_m": SPATIAL_BLOCK_M, "folds": 5,
+            "model_mae_mean": float(np.mean(maes)), "persistence_mae_mean": float(np.mean(pers)),
+            "note": "configuration chosen on 2024 rows of all cells, so held-out blocks informed the choice (reference only)"}
 
 
 def run_forecast(master: pd.DataFrame, sentinel2: pd.DataFrame, landsat: pd.DataFrame | None) -> tuple[dict, pd.DataFrame]:
@@ -190,6 +262,9 @@ def run_forecast(master: pd.DataFrame, sentinel2: pd.DataFrame, landsat: pd.Data
             "final_test_year": TEST_YEAR,
             "features": features,
             "leakage_rule": "features for target year t use only data from years <= t-1",
+            "imputation": "median of the training rows only",
+            "targets": TARGET_DEFINITIONS,
+            "nature": "retrospective prediction of 2025 (hindcast), not a forecast of 2026",
         }
     }
     all_preds = []
@@ -198,7 +273,13 @@ def run_forecast(master: pd.DataFrame, sentinel2: pd.DataFrame, landsat: pd.Data
         result, preds, _ = _select_and_test(rows, features, target)
         result["rows"] = {"train_for_test": int((rows["target_year"] < TEST_YEAR).sum()),
                           "test": int((rows["target_year"] == TEST_YEAR).sum())}
-        result["spatial_holdout"] = _spatial_holdout(rows, features, coords, result["best_model_by_validation"])
+        best = result["best_model_by_validation"]
+        result["spatial_holdout"] = _spatial_holdout(rows, features, coords, best,
+                                                     result["models"][best]["chosen_config_index"])
+        result["spatial_holdout_reselected"] = _spatial_holdout_reselected(rows, features, coords)
+        test = rows[rows["target_year"] == TEST_YEAR]
+        result["vs_persistence_block_bootstrap"] = block_bootstrap_mae_difference(
+            test["target"], preds[best].to_numpy(), test["persistence"], _blocks(test, coords))
         summary[target] = result
         all_preds.append(preds.assign(target=target))
     return summary, pd.concat(all_preds, ignore_index=True)

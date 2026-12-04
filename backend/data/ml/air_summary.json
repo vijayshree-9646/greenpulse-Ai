@@ -1,5 +1,159 @@
 {
   "status": "done",
+  "run": {
+    "run_at_utc": "2026-12-04T04:44:51.127723+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.13.12",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.4.6",
+      "pandas": "2.2.3",
+      "sklearn": "1.6.1",
+      "scipy": "1.16.3",
+      "xgboost": "3.4.1",
+      "shap": "0.54.1",
+      "matplotlib": "3.11.2"
+    },
+    "threads": {
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null
+    },
+    "input_hashes": {
+      "air_dataset.csv": "8b4639c500666d4042cda25ea1af52a9feab1aadae8a59d324760ffac0408a47",
+      "air_dataset_summary.json": "e70ea8ab193e64c709a0613b1890199c47b77a1c0bf0126980044dd2fea4ba0a",
+      "cams_daily.csv": "2ad320ca5334a2a28a3445570766aa34b92e240224f9dd0572a3f2c1e8d95839",
+      "fire_features_daily.csv": "39de7a715aa768677de5aa25c1227b6bc355ffe52b83cc2b84f51528a9ffe56f",
+      "gp_firms_fires_2018_2026.csv.gz": "90aa1ffaa65d06d362fcaf7730ebdc211d75f58c489baa7ff57d0611afe4c7e6",
+      "pm25_daily.csv": "1dfcdf98a01674d62aff103b006afebbeebcf63c6ab7690b0412dcc00a33c852",
+      "stations.csv": "46638906a94c8711f65d12fd553714dc021657900c2a457a5d40d695a9b078e7",
+      "weather_daily.csv": "f4d7f42000b8b39d1fcd4d8219061f720dbd4c1487166865cd415f01d863ea57",
+      "cpcb/2026-12-04-cpcb-aqi-daily-patiala-2018-2024.csv": "ba0b7a2bd0c13cc419c3a5c3dc825de6c450a1fb89e38d8f7b6315c553700b41",
+      "cpcb/2026-12-04-cpcb-aqi-hourly-patiala-2018-2024.csv": "5d6dc6862a18acfa4a4814488a821d9774d354b76600cc742e7eef1d6d707193",
+      "cpcb/2026-12-04-cpcb-daily-qc-2017-2026.csv": "01f9fbe94e5e1d9335a0eb78e48e28aefc87728c29f8a3c0023049a13f93770b",
+      "cpcb/2026-12-04-cpcb-hourly-raw-2017-2026.csv.gz": "857e54d92075456b2aae6b10a7d1064485e9ca6c6165342a656b993822f01eb3",
+      "cpcb/2026-12-04-cpcb-summary-2017-2026.json": "3181864b14a8ee3fc9f77f3eb459bb95160ea86abcf0a0bdc2386550ea58fa01"
+    },
+    "decision_dependency_hashes": {
+      "decision_summary.json": "a431b0d5b67691ac067b0043e9928c5b0c70c5aa8a15965b5e8992971ce0b430",
+      "planting_budget_curve.csv": "65625d82479e79cb44055766bbe93798044fbace015231e0a17c57bce24e3c4b",
+      "cells_landcover_classifier.csv": "10096f8da6ff7b80fcd54185129c4714ab4feefe2cf6e1997921cdb150464f79"
+    },
+    "decision_run_id": "A-20261204T044447Z-7bb94a65f7",
+    "code_sha256": {
+      "files": {
+        "__init__.py": "99ecf159d80cca84232eefa291ad10ba5cbcf0fb3f73d8761193be5e3e7107c4",
+        "__main__.py": "c68638f65d60127f9a53e6ca786b4f8081c4d31d3cf634b17fc06b204a97c49a",
+        "air_benefit.py": "760f7e446d85c8dbcdb5f4923c63c8692dd9105fbc621aa177573be8e46404d8",
+        "air_data.py": "b494020d61c824e901cb1025242033ec8400987f5d24ff479e6d7431334d3bf5",
+        "air_models.py": "07b6eca3ba8917594a0b8768022dd0ae8ceb531315aeb54965f6892c94203c06",
+        "anomalies.py": "752c5c7fcf5230c48ad843b9bd8e21311f3722026ae7f5375cc8f748887b5b34",
+        "audit.py": "99ab0d9be40908b89995eae67b313ae36068b96feaf207b348b3073fce121cd9",
+        "clustering.py": "9fdacde8a52392d03e22dc7d70889f436a81ecae8a118b9e9b4d163dbb317237",
+        "config.py": "17882742a0e6b9ded11d230d96af6c35d0b3ff34b168749bef45b108e39d89ff",
+        "data.py": "f0c6b285a347023641daa209986692c02be817b2fde9750875bb8ec75be2341a",
+        "decision.py": "6763279b718b470cb0f1cd5d815650c165fd91258af1e2c08f281a4aa07c7cd1",
+        "figures.py": "a421713bb6437e03fe8e4b1a0069207715a6ed26e413f6a2255e25d70b9d6875",
+        "forecast.py": "d6638ea690ec5e56f712d8fbc2f2391f096532a2f036f818227be4ced88f1725",
+        "gee_models.py": "1a6ebdb02c38874595b927d11ec42d4175d38789ebba0ab34a328fafb9236c87",
+        "models.py": "7f29e81d98437f145225416849172b6ac3ae7a5cd8510d439135e0706eeba20c",
+        "pipeline.py": "3512ccaa639fdf71d8a51e2686679d94c11130f8a916bc1f71bf375ab03e6235",
+        "planting_baselines.py": "ccb4ebbc5a31dda8345731e918d04544296c766a321cc366074b97a788023a31",
+        "provenance.py": "f25ceb3882a10bef974d20a1f6cd43e92e7efd49d942181bdfdc8c3613fc9a76",
+        "trends.py": "84194e0ca9a7f5b37ac2d5920e87cc1681828cfd39a0a3c9f5f90aa6270486b1"
+      },
+      "combined": "67011c2641984b36df5836d975c12ab0d0f755676cd81dba613d1877dfc9edd5"
+    }
+  },
+  "data_audit": {
+    "assembled_station_days": 18564,
+    "assembled_monitors": 25,
+    "assembled_date_range": [
+      "2018-01-01",
+      "2026-12-03"
+    ],
+    "assembled_rows_by_source": {
+      "cpcb": 12062,
+      "openaq": 6502
+    },
+    "excluded_monitors": {
+      "US Diplomatic Post: Lahore": 881
+    },
+    "excluded_reason": "outside the Indian Punjab / Haryana context (Lahore)",
+    "dropped_invalid_pm25": 0,
+    "dropped_without_weather": 17,
+    "dropped_without_weather_dates": [
+      "2026-11-29",
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03"
+    ],
+    "duplicate_station_days": 0,
+    "modelling_station_days": 17666,
+    "modelling_monitors": 24,
+    "modelling_date_range": [
+      "2018-01-01",
+      "2026-11-28"
+    ],
+    "modelling_rows_by_source": {
+      "cpcb": 12045,
+      "openaq": 5621
+    },
+    "missing_wind_direction_rows": 0,
+    "missing_upwind_fire_rows": 0,
+    "missing_boundary_layer_rows": 681,
+    "cams_rows": 9675,
+    "cams_first_date": "2022-08-04",
+    "units": "PM2.5 daily mean in ug/m3 (days with >= 18 valid hours); dates are local (Asia/Kolkata)"
+  },
+  "fire_coverage": {
+    "available": true,
+    "file": "gp_firms_fires_2018_2026.csv.gz",
+    "export_range": [
+      "2018-01-01",
+      "2026-12-01"
+    ],
+    "detections": 1126384,
+    "days_without_any_detection": 543,
+    "oct_nov_days_without_any_detection": 32,
+    "oct_nov_days_without_any_detection_list": [
+      "2019-10-02",
+      "2019-10-06",
+      "2019-11-14",
+      "2020-11-02",
+      "2020-11-17",
+      "2020-11-25",
+      "2021-10-02",
+      "2022-10-11",
+      "2023-10-07",
+      "2023-10-17",
+      "2024-10-01",
+      "2024-10-03",
+      "2024-10-06",
+      "2024-10-08",
+      "2025-10-05",
+      "2025-10-06",
+      "2025-10-07",
+      "2025-10-28",
+      "2025-11-23",
+      "2025-11-28",
+      "2026-10-04",
+      "2026-10-07",
+      "2026-10-09",
+      "2026-10-11",
+      "2026-10-12",
+      "2026-10-15",
+      "2026-10-17",
+      "2026-10-22",
+      "2026-10-30",
+      "2026-11-04",
+      "2026-11-12",
+      "2026-11-30"
+    ],
+    "station_days_outside_export": 0,
+    "note": "FIRMS has no explicit 'no data' flag: a day with no detection anywhere in the region may be a genuine zero or a missed overpass (clouds). Those Oct-Nov days are excluded in a sensitivity check."
+  },
   "b1_drivers": {
     "data": {
       "station_days": 17666,
@@ -16,9 +170,24 @@
         "2026-10-01",
         "2026-12-31"
       ],
+      "holdout_observed_dates": [
+        "2026-10-01",
+        "2026-11-28"
+      ],
+      "holdout_stations": [
+        "Kalal Majra, Khanna - PPCB",
+        "Model Town, Patiala - PPCB",
+        "Punjab Agricultural University, Ludhiana - PPCB",
+        "RIMT University, Mandi Gobindgarh - PPCB"
+      ],
       "holdout_days": 234,
       "holdout_burn_days": 234,
       "train_days_for_holdout": 17432,
+      "train_period_for_holdout": [
+        "2018-01-01",
+        "2026-09-30"
+      ],
+      "train_days_in_holdout_year": 926,
       "cams_note": "CAMS archive starts Aug 2022, so CAMS is compared only on days it covers."
     },
     "leave_one_year_out": {
@@ -110,6 +279,33 @@
         "n": 2364
       }
     },
+    "leave_one_year_out_vs_cams_same_days_all_months": {
+      "station_month_climatology": {
+        "mae": 19.1698,
+        "r2": 0.303405,
+        "n": 9675
+      },
+      "cams_global_model": {
+        "mae": 28.2703,
+        "r2": -0.3894,
+        "n": 9675
+      },
+      "linear_ridge": {
+        "mae": 19.2493,
+        "r2": 0.250665,
+        "n": 9675
+      },
+      "gradient_boosting_without_fires": {
+        "mae": 16.6407,
+        "r2": 0.406086,
+        "n": 9675
+      },
+      "gradient_boosting": {
+        "mae": 16.5989,
+        "r2": 0.404092,
+        "n": 9675
+      }
+    },
     "leave_one_year_out_burn_season_by_year": [
       {
         "year": 2018,
@@ -175,7 +371,174 @@
         "r2_gradient_boosting": 0.49739
       }
     ],
+    "leave_one_year_out_note": "Each year is predicted by a model trained on all other years, including later ones; a cross-validation of the relationship, not a historical forecasting simulation.",
     "years_where_model_beats_climatology": "8 of 9",
+    "forward_chaining": {
+      "years": [
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025,
+        2026
+      ],
+      "per_year": [
+        {
+          "year": 2020,
+          "train_period": [
+            "2018-01-01",
+            "2019-12-31"
+          ],
+          "test_days": 1377,
+          "test_oct_nov_days": 234,
+          "mae_gradient_boosting": 16.8505,
+          "mae_climatology": 20.3329,
+          "mae_gradient_boosting_oct_nov": 25.1766,
+          "mae_climatology_oct_nov": 26.628
+        },
+        {
+          "year": 2021,
+          "train_period": [
+            "2018-01-01",
+            "2020-12-31"
+          ],
+          "test_days": 1386,
+          "test_oct_nov_days": 224,
+          "mae_gradient_boosting": 16.1317,
+          "mae_climatology": 18.6276,
+          "mae_gradient_boosting_oct_nov": 22.8106,
+          "mae_climatology_oct_nov": 25.5389
+        },
+        {
+          "year": 2022,
+          "train_period": [
+            "2018-01-01",
+            "2021-12-31"
+          ],
+          "test_days": 3741,
+          "test_oct_nov_days": 493,
+          "mae_gradient_boosting": 19.0264,
+          "mae_climatology": 21.356,
+          "mae_gradient_boosting_oct_nov": 18.1564,
+          "mae_climatology_oct_nov": 26.4697
+        },
+        {
+          "year": 2023,
+          "train_period": [
+            "2018-01-01",
+            "2022-12-31"
+          ],
+          "test_days": 1396,
+          "test_oct_nov_days": 234,
+          "mae_gradient_boosting": 16.2059,
+          "mae_climatology": 17.9602,
+          "mae_gradient_boosting_oct_nov": 21.3066,
+          "mae_climatology_oct_nov": 22.7603
+        },
+        {
+          "year": 2024,
+          "train_period": [
+            "2018-01-01",
+            "2023-12-31"
+          ],
+          "test_days": 1397,
+          "test_oct_nov_days": 241,
+          "mae_gradient_boosting": 16.1947,
+          "mae_climatology": 16.7285,
+          "mae_gradient_boosting_oct_nov": 18.4838,
+          "mae_climatology_oct_nov": 16.7086
+        },
+        {
+          "year": 2025,
+          "train_period": [
+            "2018-01-01",
+            "2024-12-31"
+          ],
+          "test_days": 4669,
+          "test_oct_nov_days": 1162,
+          "mae_gradient_boosting": 17.6463,
+          "mae_climatology": 20.6382,
+          "mae_gradient_boosting_oct_nov": 24.1789,
+          "mae_climatology_oct_nov": 29.0412
+        },
+        {
+          "year": 2026,
+          "train_period": [
+            "2018-01-01",
+            "2025-12-31"
+          ],
+          "test_days": 1160,
+          "test_oct_nov_days": 234,
+          "mae_gradient_boosting": 14.5866,
+          "mae_climatology": 15.7191,
+          "mae_gradient_boosting_oct_nov": 18.8782,
+          "mae_climatology_oct_nov": 22.8952
+        }
+      ],
+      "pooled": {
+        "gradient_boosting": {
+          "all": {
+            "mae": 17.2747,
+            "r2": 0.355216,
+            "n": 15126
+          },
+          "burn_season": {
+            "mae": 21.9368,
+            "r2": 0.274251,
+            "n": 2822
+          }
+        },
+        "linear_ridge": {
+          "all": {
+            "mae": 19.9178,
+            "r2": 0.175289,
+            "n": 15126
+          },
+          "burn_season": {
+            "mae": 23.9413,
+            "r2": 0.159663,
+            "n": 2822
+          }
+        },
+        "station_month_climatology": {
+          "all": {
+            "mae": 19.6182,
+            "r2": 0.258744,
+            "n": 15126
+          },
+          "burn_season": {
+            "mae": 26.0302,
+            "r2": 0.10943,
+            "n": 2822
+          }
+        }
+      },
+      "oct_nov_same_days_as_cams": {
+        "gradient_boosting": {
+          "mae": 21.5333,
+          "r2": 0.287065,
+          "n": 2364
+        },
+        "linear_ridge": {
+          "mae": 24.4219,
+          "r2": 0.12463,
+          "n": 2364
+        },
+        "station_month_climatology": {
+          "mae": 26.0176,
+          "r2": 0.11494,
+          "n": 2364
+        },
+        "cams_global_model": {
+          "mae": 27.1696,
+          "r2": -0.0212593,
+          "n": 2364
+        }
+      },
+      "oct_nov_years_model_beats_climatology": "6 of 7",
+      "note": "Each year is predicted only from earlier years, the closest test to using the model in real time."
+    },
     "fire_contribution_oct_nov": {
       "burn_days": 3294,
       "years": [
@@ -194,7 +557,23 @@
       "mean_ugm3_patiala": 20.7345,
       "mean_ugm3_on_smoky_days": 28.4471,
       "smoky_day_definition": "upwind fires within 200 km >= 159 detections (top quarter of Oct-Nov days)",
-      "method": "leave-one-year-out gradient-boosting predictions with observed fires minus the same with all fire features set to zero"
+      "method": "leave-one-year-out gradient-boosting predictions with observed fires minus the same with all fire features set to zero",
+      "diagnostics": {
+        "share_of_predicted_pm25": 0.261973,
+        "share_year_bootstrap_ci95": [
+          0.241708,
+          0.298867
+        ],
+        "mean_ugm3": 16.8053,
+        "negative_contribution_day_share": 0.0327869,
+        "support_days_with_all_fire_features_zero": 0.0294475,
+        "share_excluding_days_without_any_regional_detection": 0.265823,
+        "days_without_any_regional_detection": 223,
+        "low_fire_counterfactual_share": 0.26507,
+        "low_fire_counterfactual_mean_ugm3": 17.004,
+        "low_fire_definition": "each fire feature capped at its Oct-Nov 10th percentile in the training years (an in-season low-fire day rather than no fires at all)",
+        "interpretation": "Model sensitivity: how much lower the model's PM2.5 is when its fire inputs are removed. It is not measured source apportionment. Fires correlate with season, weather and stubble-burning practice, and 'no fires at all' lies outside the conditions seen on most burning-season days, so the zero-fire scenario extrapolates."
+      }
     },
     "leave_stations_out_5fold": {
       "gradient_boosting": {
@@ -208,10 +587,11 @@
         "n": 17666
       },
       "monthly_climatology": {
-        "mae": 19.7308,
-        "r2": 0.260397,
+        "mae": 20.2951,
+        "r2": 0.228473,
         "n": 17666
-      }
+      },
+      "monthly_climatology_note": "month means of the training stations only (an unseen monitor has no station-month history)"
     },
     "holdout_2026": {
       "station_month_climatology": {
@@ -262,6 +642,18 @@
           "n": 234
         }
       },
+      "xgboost": {
+        "all": {
+          "mae": 18.9984,
+          "r2": 0.456403,
+          "n": 234
+        },
+        "burn_season": {
+          "mae": 18.9984,
+          "r2": 0.456403,
+          "n": 234
+        }
+      },
       "gradient_boosting_without_fires": {
         "all": {
           "mae": 19.4137,
@@ -275,11 +667,39 @@
         }
       }
     },
+    "holdout_2026_same_days_as_cams": {
+      "station_month_climatology": {
+        "mae": 22.8952,
+        "r2": 0.359546,
+        "n": 234
+      },
+      "cams_global_model": {
+        "mae": 29.5573,
+        "r2": -0.135193,
+        "n": 234
+      },
+      "gradient_boosting": {
+        "mae": 18.7769,
+        "r2": 0.477726,
+        "n": 234
+      },
+      "linear_ridge": {
+        "mae": 22.0285,
+        "r2": 0.430642,
+        "n": 234
+      },
+      "gradient_boosting_without_fires": {
+        "mae": 19.4137,
+        "r2": 0.521669,
+        "n": 234
+      }
+    },
     "fire_contribution_oct_nov_2026_holdout": {
       "share_of_predicted_pm25": 0.226617,
       "mean_ugm3_all_stations": 15.1143,
       "mean_ugm3_patiala": 17.0454,
-      "mean_ugm3_on_smoky_days": 24.3383
+      "mean_ugm3_on_smoky_days": 24.3383,
+      "negative_contribution_day_share": 0.017094
     },
     "by_month_2026_holdout": [
       {
@@ -302,131 +722,840 @@
       "weather": 0.358401,
       "season and calendar": 0.293069,
       "location": 0.140532,
-      "_fire_push_log_units_mean": 0.108996
+      "_fire_push_log_units_mean": 0.108996,
+      "_definition": "share of mean |SHAP| (log PM2.5 units) per feature group, Oct-Nov days, model fitted on all years: describes what the model relies on, not how much PM2.5 each source emits"
     }
   },
   "b2_warning": {
     "pairs_total": 16682,
-    "pairs_holdout": 228,
+    "pairs_holdout": 232,
     "threshold_ugm3": 60.0,
+    "event_definition": "daily mean PM2.5 above 60 ug/m3 on the target day (a threshold exceedance, not a full AQI category)",
     "unhealthy_share_all": 0.328018,
-    "unhealthy_share_holdout": 0.548246,
+    "unhealthy_share_holdout": 0.543103,
+    "holdout_issue_dates": [
+      "2026-09-30",
+      "2026-11-27"
+    ],
+    "holdout_target_dates": [
+      "2026-10-01",
+      "2026-11-28"
+    ],
+    "train_target_dates": [
+      "2018-01-02",
+      "2026-09-30"
+    ],
+    "split_rule": "by target date: training pairs predict days before 1 Oct 2026; holdout pairs predict days from 1 Oct 2026",
     "leave_one_year_out": {
       "gradient_boosting": {
-        "accuracy": 0.854694,
-        "f1": 0.775722,
-        "hit_rate": 0.766082,
-        "false_alarm_ratio": 0.214393,
+        "accuracy": 0.854754,
+        "f1": 0.775669,
+        "precision": 0.786076,
+        "hit_rate": 0.765534,
+        "false_alarm_ratio": 0.213924,
         "n": 16682,
-        "auc": 0.925743,
-        "brier": 0.101365
+        "events": 5472,
+        "prevalence": 0.328018,
+        "auc": 0.92469,
+        "brier": 0.102133,
+        "calibration": [
+          {
+            "bin": [
+              0.0,
+              0.2
+            ],
+            "n": 9104,
+            "mean_probability": 0.0447208,
+            "observed_rate": 0.0509666
+          },
+          {
+            "bin": [
+              0.2,
+              0.4
+            ],
+            "n": 1545,
+            "mean_probability": 0.293747,
+            "observed_rate": 0.318447
+          },
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 1398,
+            "mean_probability": 0.498923,
+            "observed_rate": 0.517883
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 1853,
+            "mean_probability": 0.703535,
+            "observed_rate": 0.678359
+          },
+          {
+            "bin": [
+              0.8,
+              1.0
+            ],
+            "n": 2782,
+            "mean_probability": 0.905446,
+            "observed_rate": 0.911215
+          }
+        ]
       },
       "logistic_regression": {
         "accuracy": 0.850438,
-        "f1": 0.754598,
-        "hit_rate": 0.701023,
-        "false_alarm_ratio": 0.182961,
+        "f1": 0.75455,
+        "precision": 0.817175,
+        "hit_rate": 0.700841,
+        "false_alarm_ratio": 0.182825,
         "n": 16682,
-        "auc": 0.916653,
-        "brier": 0.10702
+        "events": 5472,
+        "prevalence": 0.328018,
+        "auc": 0.916657,
+        "brier": 0.107017,
+        "calibration": [
+          {
+            "bin": [
+              0.0,
+              0.2
+            ],
+            "n": 8735,
+            "mean_probability": 0.0634607,
+            "observed_rate": 0.0530052
+          },
+          {
+            "bin": [
+              0.2,
+              0.4
+            ],
+            "n": 2386,
+            "mean_probability": 0.290531,
+            "observed_rate": 0.298826
+          },
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 1663,
+            "mean_probability": 0.497312,
+            "observed_rate": 0.583283
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 1377,
+            "mean_probability": 0.70059,
+            "observed_rate": 0.756718
+          },
+          {
+            "bin": [
+              0.8,
+              1.0
+            ],
+            "n": 2521,
+            "mean_probability": 0.93112,
+            "observed_rate": 0.90599
+          }
+        ]
       },
       "monthly_climatology": {
         "accuracy": 0.752068,
         "f1": 0.503123,
+        "precision": 0.734222,
         "hit_rate": 0.382675,
         "false_alarm_ratio": 0.265778,
         "n": 16682,
-        "auc": 0.750848,
-        "brier": 0.176442
+        "events": 5472,
+        "prevalence": 0.328018,
+        "auc": 0.750857,
+        "brier": 0.176437,
+        "calibration": [
+          {
+            "bin": [
+              0.0,
+              0.2
+            ],
+            "n": 4549,
+            "mean_probability": 0.0764194,
+            "observed_rate": 0.0841943
+          },
+          {
+            "bin": [
+              0.2,
+              0.4
+            ],
+            "n": 7310,
+            "mean_probability": 0.286662,
+            "observed_rate": 0.305472
+          },
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 1971,
+            "mean_probability": 0.432083,
+            "observed_rate": 0.386606
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 2087,
+            "mean_probability": 0.704024,
+            "observed_rate": 0.744609
+          },
+          {
+            "bin": [
+              0.8,
+              1.0
+            ],
+            "n": 765,
+            "mean_probability": 0.8081,
+            "observed_rate": 0.705882
+          }
+        ]
       },
       "persistence_today_over_60": {
         "accuracy": 0.846182,
         "f1": 0.765405,
+        "precision": 0.765825,
         "hit_rate": 0.764985,
         "false_alarm_ratio": 0.234175,
-        "n": 16682
+        "n": 16682,
+        "events": 5472,
+        "prevalence": 0.328018
       },
       "cams_next_day_over_60": {
         "accuracy": 0.677953,
         "f1": 0.564657,
+        "precision": 0.52162,
         "hit_rate": 0.615434,
         "false_alarm_ratio": 0.47838,
-        "n": 9126
+        "n": 9126,
+        "events": 3097,
+        "prevalence": 0.33936
       },
       "gradient_boosting_same_days_as_cams": {
-        "accuracy": 0.859194,
-        "f1": 0.789241,
-        "hit_rate": 0.776881,
-        "false_alarm_ratio": 0.198,
+        "accuracy": 0.85744,
+        "f1": 0.786616,
+        "precision": 0.799333,
+        "hit_rate": 0.774298,
+        "false_alarm_ratio": 0.200667,
         "n": 9126,
-        "auc": 0.930997,
-        "brier": 0.0982122
+        "events": 3097,
+        "prevalence": 0.33936,
+        "auc": 0.928943,
+        "brier": 0.0998126,
+        "calibration": [
+          {
+            "bin": [
+              0.0,
+              0.2
+            ],
+            "n": 4902,
+            "mean_probability": 0.0435128,
+            "observed_rate": 0.0477356
+          },
+          {
+            "bin": [
+              0.2,
+              0.4
+            ],
+            "n": 833,
+            "mean_probability": 0.295793,
+            "observed_rate": 0.330132
+          },
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 775,
+            "mean_probability": 0.498752,
+            "observed_rate": 0.539355
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 960,
+            "mean_probability": 0.705859,
+            "observed_rate": 0.680208
+          },
+          {
+            "bin": [
+              0.8,
+              1.0
+            ],
+            "n": 1656,
+            "mean_probability": 0.907008,
+            "observed_rate": 0.916063
+          }
+        ]
       },
       "gradient_boosting_burn_season": {
-        "accuracy": 0.846887,
-        "f1": 0.872419,
-        "hit_rate": 0.896139,
-        "false_alarm_ratio": 0.150077,
+        "accuracy": 0.852287,
+        "f1": 0.876691,
+        "precision": 0.85559,
+        "hit_rate": 0.898858,
+        "false_alarm_ratio": 0.14441,
         "n": 3148,
-        "auc": 0.924322,
-        "brier": 0.105792
+        "events": 1839,
+        "prevalence": 0.58418,
+        "auc": 0.924,
+        "brier": 0.105573,
+        "calibration": [
+          {
+            "bin": [
+              0.0,
+              0.2
+            ],
+            "n": 875,
+            "mean_probability": 0.0551372,
+            "observed_rate": 0.0697143
+          },
+          {
+            "bin": [
+              0.2,
+              0.4
+            ],
+            "n": 208,
+            "mean_probability": 0.295761,
+            "observed_rate": 0.3125
+          },
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 282,
+            "mean_probability": 0.502899,
+            "observed_rate": 0.507092
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 427,
+            "mean_probability": 0.711354,
+            "observed_rate": 0.711944
+          },
+          {
+            "bin": [
+              0.8,
+              1.0
+            ],
+            "n": 1356,
+            "mean_probability": 0.922332,
+            "observed_rate": 0.933628
+          }
+        ]
       },
       "persistence_burn_season": {
         "accuracy": 0.842757,
         "f1": 0.863974,
+        "precision": 0.873333,
         "hit_rate": 0.854812,
         "false_alarm_ratio": 0.126667,
-        "n": 3148
+        "n": 3148,
+        "events": 1839,
+        "prevalence": 0.58418
       }
     },
+    "leave_one_year_out_grouping": "target year",
     "holdout_2026": {
       "persistence_today_over_60": {
-        "accuracy": 0.877193,
-        "f1": 0.887097,
-        "hit_rate": 0.88,
-        "false_alarm_ratio": 0.105691,
-        "n": 228
+        "accuracy": 0.87931,
+        "f1": 0.888,
+        "precision": 0.895161,
+        "hit_rate": 0.880952,
+        "false_alarm_ratio": 0.104839,
+        "n": 232,
+        "events": 126,
+        "prevalence": 0.543103
       },
       "monthly_climatology": {
-        "accuracy": 0.811404,
-        "f1": 0.817021,
-        "hit_rate": 0.768,
+        "accuracy": 0.810345,
+        "f1": 0.813559,
+        "precision": 0.872727,
+        "hit_rate": 0.761905,
         "false_alarm_ratio": 0.127273,
-        "n": 228,
-        "auc": 0.816039,
-        "brier": 0.168462
+        "n": 232,
+        "events": 126,
+        "prevalence": 0.543103,
+        "auc": 0.814915,
+        "brier": 0.169361,
+        "calibration": [
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 122,
+            "mean_probability": 0.419497,
+            "observed_rate": 0.245902
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 110,
+            "mean_probability": 0.788839,
+            "observed_rate": 0.872727
+          }
+        ]
       },
       "cams_next_day_over_60": {
-        "accuracy": 0.657895,
-        "f1": 0.729167,
-        "hit_rate": 0.84,
-        "false_alarm_ratio": 0.355828,
-        "n": 228
+        "accuracy": 0.655172,
+        "f1": 0.724138,
+        "precision": 0.640244,
+        "hit_rate": 0.833333,
+        "false_alarm_ratio": 0.359756,
+        "n": 232,
+        "events": 126,
+        "prevalence": 0.543103
       },
       "gradient_boosting": {
-        "accuracy": 0.868421,
-        "f1": 0.882812,
-        "hit_rate": 0.904,
-        "false_alarm_ratio": 0.137405,
-        "n": 228,
-        "auc": 0.932427,
-        "brier": 0.0958474
+        "accuracy": 0.866379,
+        "f1": 0.881226,
+        "precision": 0.851852,
+        "hit_rate": 0.912698,
+        "false_alarm_ratio": 0.148148,
+        "n": 232,
+        "events": 126,
+        "prevalence": 0.543103,
+        "auc": 0.937556,
+        "brier": 0.0930675,
+        "calibration": [
+          {
+            "bin": [
+              0.0,
+              0.2
+            ],
+            "n": 78,
+            "mean_probability": 0.0427571,
+            "observed_rate": 0.0512821
+          },
+          {
+            "bin": [
+              0.2,
+              0.4
+            ],
+            "n": 16,
+            "mean_probability": 0.275486,
+            "observed_rate": 0.375
+          },
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 12,
+            "mean_probability": 0.529643,
+            "observed_rate": 0.25
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 27,
+            "mean_probability": 0.709759,
+            "observed_rate": 0.777778
+          },
+          {
+            "bin": [
+              0.8,
+              1.0
+            ],
+            "n": 99,
+            "mean_probability": 0.932822,
+            "observed_rate": 0.929293
+          }
+        ]
       },
       "logistic_regression": {
-        "accuracy": 0.885965,
-        "f1": 0.898438,
-        "hit_rate": 0.92,
-        "false_alarm_ratio": 0.122137,
-        "n": 228,
-        "auc": 0.93266,
-        "brier": 0.0984932
+        "accuracy": 0.887931,
+        "f1": 0.899225,
+        "precision": 0.878788,
+        "hit_rate": 0.920635,
+        "false_alarm_ratio": 0.121212,
+        "n": 232,
+        "events": 126,
+        "prevalence": 0.543103,
+        "auc": 0.934037,
+        "brier": 0.0975098,
+        "calibration": [
+          {
+            "bin": [
+              0.0,
+              0.2
+            ],
+            "n": 67,
+            "mean_probability": 0.0911035,
+            "observed_rate": 0.0447761
+          },
+          {
+            "bin": [
+              0.2,
+              0.4
+            ],
+            "n": 24,
+            "mean_probability": 0.29089,
+            "observed_rate": 0.208333
+          },
+          {
+            "bin": [
+              0.4,
+              0.6
+            ],
+            "n": 24,
+            "mean_probability": 0.510659,
+            "observed_rate": 0.416667
+          },
+          {
+            "bin": [
+              0.6,
+              0.8
+            ],
+            "n": 32,
+            "mean_probability": 0.710618,
+            "observed_rate": 0.90625
+          },
+          {
+            "bin": [
+              0.8,
+              1.0
+            ],
+            "n": 85,
+            "mean_probability": 0.940874,
+            "observed_rate": 0.929412
+          }
+        ]
       }
     },
-    "note": "Trained and tested with observed next-day weather (reanalysis); live use relies on weather forecasts, so live skill is somewhat lower."
+    "holdout_2026_by_feature_set": {
+      "retrospective": {
+        "label": "uses observed next-day weather (reanalysis), so it is retrospective only",
+        "models": {
+          "gradient_boosting": {
+            "accuracy": 0.866379,
+            "f1": 0.881226,
+            "precision": 0.851852,
+            "hit_rate": 0.912698,
+            "false_alarm_ratio": 0.148148,
+            "n": 232,
+            "events": 126,
+            "prevalence": 0.543103,
+            "auc": 0.937556,
+            "brier": 0.0930675,
+            "calibration": [
+              {
+                "bin": [
+                  0.0,
+                  0.2
+                ],
+                "n": 78,
+                "mean_probability": 0.0427571,
+                "observed_rate": 0.0512821
+              },
+              {
+                "bin": [
+                  0.2,
+                  0.4
+                ],
+                "n": 16,
+                "mean_probability": 0.275486,
+                "observed_rate": 0.375
+              },
+              {
+                "bin": [
+                  0.4,
+                  0.6
+                ],
+                "n": 12,
+                "mean_probability": 0.529643,
+                "observed_rate": 0.25
+              },
+              {
+                "bin": [
+                  0.6,
+                  0.8
+                ],
+                "n": 27,
+                "mean_probability": 0.709759,
+                "observed_rate": 0.777778
+              },
+              {
+                "bin": [
+                  0.8,
+                  1.0
+                ],
+                "n": 99,
+                "mean_probability": 0.932822,
+                "observed_rate": 0.929293
+              }
+            ]
+          },
+          "logistic_regression": {
+            "accuracy": 0.887931,
+            "f1": 0.899225,
+            "precision": 0.878788,
+            "hit_rate": 0.920635,
+            "false_alarm_ratio": 0.121212,
+            "n": 232,
+            "events": 126,
+            "prevalence": 0.543103,
+            "auc": 0.934037,
+            "brier": 0.0975098,
+            "calibration": [
+              {
+                "bin": [
+                  0.0,
+                  0.2
+                ],
+                "n": 67,
+                "mean_probability": 0.0911035,
+                "observed_rate": 0.0447761
+              },
+              {
+                "bin": [
+                  0.2,
+                  0.4
+                ],
+                "n": 24,
+                "mean_probability": 0.29089,
+                "observed_rate": 0.208333
+              },
+              {
+                "bin": [
+                  0.4,
+                  0.6
+                ],
+                "n": 24,
+                "mean_probability": 0.510659,
+                "observed_rate": 0.416667
+              },
+              {
+                "bin": [
+                  0.6,
+                  0.8
+                ],
+                "n": 32,
+                "mean_probability": 0.710618,
+                "observed_rate": 0.90625
+              },
+              {
+                "bin": [
+                  0.8,
+                  1.0
+                ],
+                "n": 85,
+                "mean_probability": 0.940874,
+                "observed_rate": 0.929412
+              }
+            ]
+          }
+        },
+        "selected": "gradient_boosting"
+      },
+      "issue_time": {
+        "label": "uses only what is known on the issue day",
+        "models": {
+          "gradient_boosting": {
+            "accuracy": 0.896552,
+            "f1": 0.906977,
+            "precision": 0.886364,
+            "hit_rate": 0.928571,
+            "false_alarm_ratio": 0.113636,
+            "n": 232,
+            "events": 126,
+            "prevalence": 0.543103,
+            "auc": 0.942797,
+            "brier": 0.087266,
+            "calibration": [
+              {
+                "bin": [
+                  0.0,
+                  0.2
+                ],
+                "n": 80,
+                "mean_probability": 0.0556283,
+                "observed_rate": 0.05
+              },
+              {
+                "bin": [
+                  0.2,
+                  0.4
+                ],
+                "n": 14,
+                "mean_probability": 0.291017,
+                "observed_rate": 0.285714
+              },
+              {
+                "bin": [
+                  0.4,
+                  0.6
+                ],
+                "n": 14,
+                "mean_probability": 0.501038,
+                "observed_rate": 0.428571
+              },
+              {
+                "bin": [
+                  0.6,
+                  0.8
+                ],
+                "n": 26,
+                "mean_probability": 0.70088,
+                "observed_rate": 0.769231
+              },
+              {
+                "bin": [
+                  0.8,
+                  1.0
+                ],
+                "n": 98,
+                "mean_probability": 0.92743,
+                "observed_rate": 0.938776
+              }
+            ]
+          },
+          "logistic_regression": {
+            "accuracy": 0.875,
+            "f1": 0.88716,
+            "precision": 0.870229,
+            "hit_rate": 0.904762,
+            "false_alarm_ratio": 0.129771,
+            "n": 232,
+            "events": 126,
+            "prevalence": 0.543103,
+            "auc": 0.935909,
+            "brier": 0.0969912,
+            "calibration": [
+              {
+                "bin": [
+                  0.0,
+                  0.2
+                ],
+                "n": 64,
+                "mean_probability": 0.0896502,
+                "observed_rate": 0.03125
+              },
+              {
+                "bin": [
+                  0.2,
+                  0.4
+                ],
+                "n": 28,
+                "mean_probability": 0.277643,
+                "observed_rate": 0.214286
+              },
+              {
+                "bin": [
+                  0.4,
+                  0.6
+                ],
+                "n": 21,
+                "mean_probability": 0.506716,
+                "observed_rate": 0.428571
+              },
+              {
+                "bin": [
+                  0.6,
+                  0.8
+                ],
+                "n": 33,
+                "mean_probability": 0.692258,
+                "observed_rate": 0.878788
+              },
+              {
+                "bin": [
+                  0.8,
+                  1.0
+                ],
+                "n": 86,
+                "mean_probability": 0.935772,
+                "observed_rate": 0.930233
+              }
+            ]
+          }
+        },
+        "selected": "logistic_regression"
+      }
+    },
+    "model_selection": {
+      "retrospective": {
+        "selected": "gradient_boosting",
+        "rule": "lowest pooled Brier score, forward chaining over training target years only",
+        "validation_years": [
+          2021,
+          2022,
+          2023,
+          2024,
+          2025,
+          2026
+        ],
+        "scores": {
+          "gradient_boosting": {
+            "brier": 0.115347,
+            "auc": 0.910878,
+            "f1": 0.748207,
+            "n": 12714
+          },
+          "logistic_regression": {
+            "brier": 0.115535,
+            "auc": 0.905961,
+            "f1": 0.738442,
+            "n": 12714
+          }
+        }
+      },
+      "issue_time": {
+        "selected": "logistic_regression",
+        "rule": "lowest pooled Brier score, forward chaining over training target years only",
+        "validation_years": [
+          2021,
+          2022,
+          2023,
+          2024,
+          2025,
+          2026
+        ],
+        "scores": {
+          "gradient_boosting": {
+            "brier": 0.119429,
+            "auc": 0.902795,
+            "f1": 0.742324,
+            "n": 12714
+          },
+          "logistic_regression": {
+            "brier": 0.118799,
+            "auc": 0.901095,
+            "f1": 0.72616,
+            "n": 12714
+          }
+        }
+      }
+    },
+    "note": "Historical evaluation. The retrospective models use observed next-day weather (reanalysis), which a real warning would replace with a weather forecast; the issue-time models show what is possible without it. Live forecast skill has not been tested."
   },
   "b3_trees": {
     "campus_tree_canopy_m2": 340074.0,
     "campus_tree_canopy_ha": 34.0074,
+    "campus_canopy_source": "Earth Engine land-cover classifier cell shares (cells_landcover_classifier.csv, tree_pct)",
     "patiala_annual_mean_pm25_ugm3": 43.932,
     "patiala_years": [
       2018,
@@ -437,11 +1566,80 @@
       "central": 942.304,
       "high": 5889.4
     },
+    "plan_tree_budget": 200,
+    "plan_allocated_trees": 200,
     "plan_new_canopy_m2": 5000.0,
     "removal_kg_per_year_planting_plan": {
       "low": 3.11724,
       "central": 13.8544,
       "high": 86.59
+    },
+    "plans_by_budget": [
+      {
+        "requested_trees": 50,
+        "allocated_trees": 50,
+        "canopy_m2_per_tree": 25.0,
+        "new_canopy_m2": 1250.0,
+        "concentration_ugm3": 43.932,
+        "removal_kg_per_year": {
+          "low": 0.77931,
+          "central": 3.4636,
+          "high": 21.6475
+        }
+      },
+      {
+        "requested_trees": 100,
+        "allocated_trees": 100,
+        "canopy_m2_per_tree": 25.0,
+        "new_canopy_m2": 2500.0,
+        "concentration_ugm3": 43.932,
+        "removal_kg_per_year": {
+          "low": 1.55862,
+          "central": 6.9272,
+          "high": 43.295
+        }
+      },
+      {
+        "requested_trees": 200,
+        "allocated_trees": 200,
+        "canopy_m2_per_tree": 25.0,
+        "new_canopy_m2": 5000.0,
+        "concentration_ugm3": 43.932,
+        "removal_kg_per_year": {
+          "low": 3.11724,
+          "central": 13.8544,
+          "high": 86.59
+        }
+      },
+      {
+        "requested_trees": 500,
+        "allocated_trees": 500,
+        "canopy_m2_per_tree": 25.0,
+        "new_canopy_m2": 12500.0,
+        "concentration_ugm3": 43.932,
+        "removal_kg_per_year": {
+          "low": 7.7931,
+          "central": 34.636,
+          "high": 216.475
+        }
+      },
+      {
+        "requested_trees": 1000,
+        "allocated_trees": 1000,
+        "canopy_m2_per_tree": 25.0,
+        "new_canopy_m2": 25000.0,
+        "concentration_ugm3": 43.932,
+        "removal_kg_per_year": {
+          "low": 15.5862,
+          "central": 69.272,
+          "high": 432.95
+        }
+      }
+    ],
+    "depends_on": {
+      "decision_summary.json": "a431b0d5b67691ac067b0043e9928c5b0c70c5aa8a15965b5e8992971ce0b430",
+      "planting_budget_curve.csv": "65625d82479e79cb44055766bbe93798044fbace015231e0a17c57bce24e3c4b",
+      "cells_landcover_classifier.csv": "10096f8da6ff7b80fcd54185129c4714ab4feefe2cf6e1997921cdb150464f79"
     },
     "assumptions": {
       "deposition_velocity_cm_s": [
@@ -455,9 +1653,10 @@
         5.0
       ],
       "resuspension_share": 0.5,
+      "canopy_m2_per_tree": 25.0,
       "method": "dry deposition: velocity x concentration x leaf area, minus resuspension (i-Tree style)"
     },
-    "interpretation": "Trees remove a small, real amount of PM2.5; regional smoke and winter weather dominate concentrations, so greening is mainly a cooling measure with an air-quality co-benefit."
+    "interpretation": "Conditional estimates of PM2.5 deposited on leaves under the stated assumptions, not measurements. They do not translate into a stated change in ambient concentration or health risk: regional smoke and winter weather dominate PM2.5, so greening is mainly a cooling measure with a small air-quality co-benefit."
   },
   "b4_fire_trend": {
     "stations": [
@@ -617,6 +1816,196 @@
       "observed_pm25": 1.79006,
       "non_fire_pm25": 14.3987
     },
-    "note": "Nine seasons only, so trend p-values have low power; the year-by-year table is the main evidence. Fire contribution comes from leave-one-year-out models, so each year is estimated without its own data."
+    "labels": {
+      "fires_200km": "mean per station-day of detections within 200 km of that monitor (monitors share fires; not a regional total)",
+      "non_fire_pm25": "observed PM2.5 minus the modelled fire contribution (other sources, weather and model error)"
+    },
+    "note": "Nine seasons only, so trend p-values have low power; the year-by-year table is the main evidence. Fire contribution comes from leave-one-year-out models, so each year is estimated without its own data. A non-significant trend is not evidence of no effect.",
+    "fixed_window": {
+      "window": "1 Oct to 28 Nov every year (the last observed day of the latest season)",
+      "station_balanced_yearly": [
+        {
+          "year": 2018,
+          "observed_pm25": 60.88,
+          "fire_part": 22.929,
+          "fires_200km": 1375.43,
+          "stations": 4,
+          "days": 225,
+          "non_fire_pm25": 37.951,
+          "unique_regional_fires_200km": 90012
+        },
+        {
+          "year": 2019,
+          "observed_pm25": 75.552,
+          "fire_part": 19.794,
+          "fires_200km": 1116.45,
+          "stations": 4,
+          "days": 231,
+          "non_fire_pm25": 55.758,
+          "unique_regional_fires_200km": 69341
+        },
+        {
+          "year": 2020,
+          "observed_pm25": 81.864,
+          "fire_part": 25.713,
+          "fires_200km": 1715.25,
+          "stations": 4,
+          "days": 226,
+          "non_fire_pm25": 56.151,
+          "unique_regional_fires_200km": 107567
+        },
+        {
+          "year": 2021,
+          "observed_pm25": 79.304,
+          "fire_part": 24.69,
+          "fires_200km": 2060.13,
+          "stations": 4,
+          "days": 219,
+          "non_fire_pm25": 54.614,
+          "unique_regional_fires_200km": 125278
+        },
+        {
+          "year": 2022,
+          "observed_pm25": 74.364,
+          "fire_part": 20.918,
+          "fires_200km": 1161.45,
+          "stations": 4,
+          "days": 233,
+          "non_fire_pm25": 53.446,
+          "unique_regional_fires_200km": 73350
+        },
+        {
+          "year": 2023,
+          "observed_pm25": 78.607,
+          "fire_part": 16.258,
+          "fires_200km": 924.421,
+          "stations": 4,
+          "days": 226,
+          "non_fire_pm25": 62.349,
+          "unique_regional_fires_200km": 58930
+        },
+        {
+          "year": 2024,
+          "observed_pm25": 80.994,
+          "fire_part": 15.661,
+          "fires_200km": 448.633,
+          "stations": 4,
+          "days": 233,
+          "non_fire_pm25": 65.333,
+          "unique_regional_fires_200km": 30861
+        },
+        {
+          "year": 2025,
+          "observed_pm25": 69.054,
+          "fire_part": 15.841,
+          "fires_200km": 372.127,
+          "stations": 4,
+          "days": 235,
+          "non_fire_pm25": 53.212,
+          "unique_regional_fires_200km": 25471
+        },
+        {
+          "year": 2026,
+          "observed_pm25": 69.428,
+          "fire_part": 15.579,
+          "fires_200km": 648.873,
+          "stations": 4,
+          "days": 234,
+          "non_fire_pm25": 53.849,
+          "unique_regional_fires_200km": 42447
+        }
+      ],
+      "coverage_days_by_station_year": {
+        "2018": {
+          "Kalal Majra, Khanna - PPCB": 57,
+          "Model Town, Patiala - PPCB": 59,
+          "Punjab Agricultural University, Ludhiana - PPCB": 51,
+          "RIMT University, Mandi Gobindgarh - PPCB": 58
+        },
+        "2019": {
+          "Kalal Majra, Khanna - PPCB": 58,
+          "Model Town, Patiala - PPCB": 59,
+          "Punjab Agricultural University, Ludhiana - PPCB": 59,
+          "RIMT University, Mandi Gobindgarh - PPCB": 55
+        },
+        "2020": {
+          "Kalal Majra, Khanna - PPCB": 59,
+          "Model Town, Patiala - PPCB": 58,
+          "Punjab Agricultural University, Ludhiana - PPCB": 58,
+          "RIMT University, Mandi Gobindgarh - PPCB": 51
+        },
+        "2021": {
+          "Kalal Majra, Khanna - PPCB": 59,
+          "Model Town, Patiala - PPCB": 59,
+          "Punjab Agricultural University, Ludhiana - PPCB": 53,
+          "RIMT University, Mandi Gobindgarh - PPCB": 48
+        },
+        "2022": {
+          "Kalal Majra, Khanna - PPCB": 59,
+          "Model Town, Patiala - PPCB": 58,
+          "Punjab Agricultural University, Ludhiana - PPCB": 59,
+          "RIMT University, Mandi Gobindgarh - PPCB": 57
+        },
+        "2023": {
+          "Kalal Majra, Khanna - PPCB": 57,
+          "Model Town, Patiala - PPCB": 59,
+          "Punjab Agricultural University, Ludhiana - PPCB": 59,
+          "RIMT University, Mandi Gobindgarh - PPCB": 51
+        },
+        "2024": {
+          "Kalal Majra, Khanna - PPCB": 56,
+          "Model Town, Patiala - PPCB": 59,
+          "Punjab Agricultural University, Ludhiana - PPCB": 59,
+          "RIMT University, Mandi Gobindgarh - PPCB": 59
+        },
+        "2025": {
+          "Kalal Majra, Khanna - PPCB": 59,
+          "Model Town, Patiala - PPCB": 59,
+          "Punjab Agricultural University, Ludhiana - PPCB": 58,
+          "RIMT University, Mandi Gobindgarh - PPCB": 59
+        },
+        "2026": {
+          "Kalal Majra, Khanna - PPCB": 59,
+          "Model Town, Patiala - PPCB": 59,
+          "Punjab Agricultural University, Ludhiana - PPCB": 59,
+          "RIMT University, Mandi Gobindgarh - PPCB": 57
+        }
+      },
+      "trends": {
+        "fires_200km": {
+          "sen_slope_per_year": -138.447,
+          "mann_kendall_p": 0.047604,
+          "tau": -0.555556
+        },
+        "unique_regional_fires_200km": {
+          "sen_slope_per_year": -8472.95,
+          "mann_kendall_p": 0.047604,
+          "tau": -0.555556
+        },
+        "observed_pm25": {
+          "sen_slope_per_year": -0.283026,
+          "mann_kendall_p": 0.916965,
+          "tau": -0.0555556
+        },
+        "fire_part": {
+          "sen_slope_per_year": -1.01799,
+          "mann_kendall_p": 0.0164887,
+          "tau": -0.666667
+        },
+        "non_fire_pm25": {
+          "sen_slope_per_year": 0.514401,
+          "mann_kendall_p": 0.754454,
+          "tau": 0.111111
+        }
+      },
+      "change_2018_19_to_2025_26_pct": {
+        "fires_200km": -59.027,
+        "unique_regional_fires_200km": -57.3789,
+        "fire_part": -26.4558,
+        "observed_pm25": 1.50204,
+        "non_fire_pm25": 14.2483
+      },
+      "note": "Same calendar window in every year and each monitor weighted equally, so a partial season or uneven monitor coverage cannot drive the comparison."
+    }
   }
 }

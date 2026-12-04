@@ -267,10 +267,18 @@ def download_cams(stations: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------- fire features
-def fire_features(fires: pd.DataFrame, stations: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFrame:
-    """Daily fire counts per station: rings (same day and day before) and upwind sector."""
+def fire_features(fires: pd.DataFrame, stations: pd.DataFrame, weather: pd.DataFrame,
+                  coverage: tuple[str, str] | None = None) -> pd.DataFrame:
+    """Daily fire counts per station: rings (same day and day before) and upwind sector.
+
+    ``coverage`` is the first and last day the fire export covers (default: its first and last detection).
+    Outside it the counts are unknown (NaN), never zero; inside it a day without detections counts as zero.
+    """
     fires = fires[fires["confidence"] >= MIN_FIRE_CONFIDENCE].copy()
     fires["date"] = fires["date"].astype(str).str[:10]
+    if coverage is None:
+        coverage = (fires["date"].min(), fires["date"].max()) if len(fires) else (None, None)
+    first, last = coverage
     by_day = {d: g for d, g in fires.groupby("date")}
     wind = weather.set_index(["location_id", "date"])["wind_from_deg"].to_dict()
     days = pd.date_range(START, END).strftime("%Y-%m-%d")
@@ -280,7 +288,12 @@ def fire_features(fires: pd.DataFrame, stations: pd.DataFrame, weather: pd.DataF
         for day in days:
             g = by_day.get(day)
             rec = {"location_id": st.location_id, "date": day}
-            if g is None or g.empty:
+            if first is None or day < first or day > last:   # the export does not cover this day
+                for r in RINGS_KM:
+                    rec[f"fires_{r}km"] = np.nan
+                rec["fires_upwind_200km"] = np.nan
+                rec["fires_upwind_weighted"] = np.nan
+            elif g is None or g.empty:
                 for r in RINGS_KM:
                     rec[f"fires_{r}km"] = 0
                 rec["fires_upwind_200km"] = 0

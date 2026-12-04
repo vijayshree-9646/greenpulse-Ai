@@ -15,4 +15,6 @@ class HealthResponse(BaseModel):
     required_datasets_available: bool
     engine_available: bool
     air_quality_models_available: bool = False
+    ml_integrity: dict[str, Any] | None = None
+    air_integrity: dict[str, Any] | None = None
     datasets: dict[str, Any]

@@ -43,7 +43,7 @@ export default function AirQualityChart({ records, rangeHours = 24, height = 320
           />
           <Legend verticalAlign="top" align="right" height={30} iconType="plainline" wrapperStyle={{ fontSize: 12, color: palette.text }} />
           <Line type="linear" dataKey="pm2_5" name="PM2.5" stroke={palette.pm25} strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={!reducedMotion} animationDuration={400} />
-          <Line type="linear" dataKey="pm10" name="PM10" stroke={palette.pm10} strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={!reducedMotion} animationDuration={400} />
+          <Line type="linear" dataKey="pm10" name="PM10" stroke={palette.pm10} strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls={false} isAnimationActive={!reducedMotion} animationDuration={400} />
         </LineChart>
       </ResponsiveContainer>
     </div>

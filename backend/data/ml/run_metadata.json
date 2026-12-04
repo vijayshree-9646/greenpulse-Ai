@@ -11,21 +11,31 @@
     "M1b monthly trends (done)",
     "M8 decision + planting optimiser (done)"
   ],
-  "run_at_utc": "2026-12-03T17:14:59+00:00",
+  "run_at_utc": "2026-12-04T04:44:47+00:00",
   "seed": 42,
   "dataset_sha256": {
     "master": "3026b0763f71b80d7aa38047d817aa3759e43cd8743c081f5054b73a932dae68",
     "sentinel2": "fd5ec67cc3ed1a4b6dd425803290d593e3dd2dd4791b91ddfedb0476051f88ab",
     "landsat": "a7e78e8232dcbff41708f4f920690772a7a20cc075fbd1ce651c7619e4328d0b",
+    "gee/gp_landcover_samples_2025.csv": "9dbb148e30f8b6c93db469819074619ac97eb8f7280c7924b9bcfdb2790cd72d",
+    "gee/gp_landcover_metrics_2025.csv": "51f9f214d7adab88f058df0ce228ec2fb77b247dca85ce1164cfe5a6b75c0af7",
+    "gee/gp_cells_landcover_rf_2025.csv": "b85c041cb45a532dc697434fd4b37cf4b4c1d008220afc346984fd667fff34e9",
+    "gee/gp_city_lst_sample_2023_2025.csv": "dff13f330880a7bf6b6f709b8b4d3f4447698a77f861bbaeb7091c2c3bb28d8d",
+    "gee/gp_cells_lst_summer_2014_2025.csv": "651e189757c194facda32042c923ce52344d6314e0751857a00d604ac9550f62",
+    "gee/gp_cells_monthly_ndvi_2019_2025.csv": "17e6e55ed43b44b6084de895666e51e6f4ad8f1414703c27753577f6ebeaafc6",
     "decision_config": "15b693655d3b90b0bd713b6480316b875d216054dd5791b93edb6d65fa7b3de7"
   },
   "versions": {
-    "python": "3.13.18",
+    "python": "3.13.12",
     "pandas": "2.2.3",
     "numpy": "2.4.6",
     "scikit-learn": "1.6.1",
-    "scipy": "1.16.3"
+    "scipy": "1.16.3",
+    "xgboost": "3.4.1",
+    "shap": "0.54.1",
+    "matplotlib": "3.11.2"
   },
+  "platform": "Windows-11",
   "settings": {
     "SEED": 42,
     "MIN_CELL_AREA_M2": 1000.0,

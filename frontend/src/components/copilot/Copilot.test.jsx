@@ -313,7 +313,7 @@ describe("GreenPulse AI Copilot", () => {
     await within(panel).findByText("North-West Zone", { selector: "strong" });
 
     navigate("#/scenario");
-    await screen.findByRole("heading", { name: "What-if weights and planting plans" });
+    await screen.findByRole("heading", { name: "What-if criterion weights" });
     expect(screen.getByRole("dialog", { name: "GreenPulse AI Copilot" })).toBe(panel);
     expect(within(panel).getByText("Scenario Lab", { selector: ".copilot-chip" })).toBeInTheDocument();
     expect(within(panel).getByText("Scenario weights (hypothetical)")).toBeInTheDocument();
@@ -386,6 +386,36 @@ describe("GreenPulse AI Copilot", () => {
     fireEvent.change(composer(), { target: { value: "Which zone?" } });
     fireEvent.keyDown(composer(), { key: "Enter" });
     expect(await within(panel).findByText(/Not found in the retrieved data: 71.20/)).toBeInTheDocument();
+  });
+
+  it("explains removed statements and shows the data's value and run", async () => {
+    vi.mocked(api.postAiChat).mockResolvedValue({
+      ...ANSWER,
+      answer: "Against greedy by highest priority first it gains 8.9%.\n\nFigures from the data:\n- random site order: 191.5%",
+      verification: {
+        status: "suppressed", checked: 2, unverified: ["195.5%"], grounded: 1, run_ids: ["A-20261204T044447Z-7bb94a65f7"],
+        problems: [{ text: "195.5%", status: "contradicted", entity: "random site order (mean of 200 runs)", expected: 191.5 }],
+        removed: ["Against random sites it gains 195.5%."], correction: { attempted: true, resolved: false },
+      },
+    });
+    const panel = await openCopilot();
+    fireEvent.change(composer(), { target: { value: "How does the plan compare?" } });
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    expect(await within(panel).findByText(/One statement was removed because a figure did not match the data/)).toBeInTheDocument();
+    expect(within(panel).getByText("195.5% does not match the data (data: 191.5 for random site order (mean of 200 runs))")).toBeInTheDocument();
+    expect(within(panel).getByText(/data from run A-20261204T044447Z-7bb94a65f7/)).toBeInTheDocument();
+  });
+
+  it("says when one correction fixed the figures", async () => {
+    vi.mocked(api.postAiChat).mockResolvedValue({
+      ...ANSWER,
+      verification: { status: "corrected", checked: 3, unverified: [], grounded: 3, problems: [], removed: [],
+        correction: { attempted: true, resolved: true, first_draft_problems: [{ text: "14.6%", status: "swapped" }, { text: "8.9%", status: "swapped" }] } },
+    });
+    const panel = await openCopilot();
+    fireEvent.change(composer(), { target: { value: "How does the plan compare?" } });
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    expect(await within(panel).findByText(/after one correction: the first draft had 2 figures that did not match \(14.6%, 8.9%\)/)).toBeInTheDocument();
   });
 
   it("shares the selected zone and active layer from the Spatial Explorer", async () => {

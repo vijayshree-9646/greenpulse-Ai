@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from . import ml_results
+from . import integrity, ml_details, ml_results
 
 router = APIRouter(prefix="/api/ml", tags=["ml"])
 
@@ -12,6 +12,18 @@ router = APIRouter(prefix="/api/ml", tags=["ml"])
 def ml_summary() -> dict:
     """Headline findings, model cards, decision engine and planting-plan curve."""
     return ml_results.ml_summary()
+
+
+@router.get("/details")
+def ml_details_route() -> dict:
+    """Structured per-module results (audit, trends, clusters, anomalies, forecast, land cover, heat, decision)."""
+    return ml_details.ml_details()
+
+
+@router.get("/integrity")
+def ml_integrity() -> dict:
+    """Provenance and consistency checks of the saved ML run (input hashes, constraints, score arithmetic)."""
+    return integrity.report()
 
 
 @router.get("/cells")

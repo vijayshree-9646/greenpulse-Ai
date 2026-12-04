@@ -1,4 +1,4 @@
-/* "Models & validation" page, Scenario Lab planting panel. Uses the shared design tokens only. */
+/* "Models & Validation" and Planting Optimizer pages. Uses the shared design tokens only. */
 
 .view--ml > section {
   display: grid;
@@ -203,5 +203,448 @@
   .ml-profile dl > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
+  }
+}
+
+/* ==========================================================================
+   Models & Validation: section index, integrity, evidence, matrices
+   ========================================================================== */
+.models-layout {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.models-content {
+  display: grid;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+.section-index {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--space-5));
+}
+
+.section-index ol {
+  display: grid;
+  gap: 1px;
+  list-style: none;
+  border-left: 1px solid var(--rule);
+}
+
+.section-index a {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-left: -1px;
+  padding: 6px 10px;
+  border-left: 2px solid transparent;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.section-index a:hover {
+  color: var(--text);
+}
+
+.section-index a.is-active {
+  border-left-color: var(--primary);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.section-index__n {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+
+.panel--plain {
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.integrity-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.integrity-banner--ok {
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+  background: var(--surface-tint);
+}
+
+.integrity-banner--ok svg {
+  color: var(--primary);
+}
+
+.integrity-banner--warning,
+.integrity-banner--stale {
+  background: var(--moderate-soft);
+}
+
+.integrity-banner--error {
+  background: var(--urgent-soft);
+}
+
+.integrity-banner strong {
+  font-size: var(--text-base);
+}
+
+.integrity-banner p {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.check-list {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.check-list__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.check-list__item svg {
+  margin-top: 2px;
+  color: var(--primary);
+}
+
+.check-list__item.is-warning svg {
+  color: #a86b00;
+}
+
+.check-list__item.is-error svg {
+  color: var(--negative-text);
+}
+
+.check-list__item.is-info svg {
+  color: var(--muted);
+}
+
+.check-list__item div {
+  display: grid;
+  gap: 1px;
+}
+
+.check-list__item strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.check-list__item span {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.mono-hash {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+
+.figure-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+.figure-strip figure {
+  display: grid;
+  gap: 6px;
+}
+
+.figure-strip figcaption {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.legend-row li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-row i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.judgement-list {
+  display: grid;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.judgement-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.judgement-list li > span:last-child {
+  text-align: right;
+}
+
+.judgement-list__value {
+  min-width: 56px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.section-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.anomaly-table {
+  max-height: 420px;
+}
+
+.anomaly-drivers {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.chart-tooltip dl {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.chart-tooltip dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.chart-tooltip dt {
+  color: var(--muted);
+}
+
+.chart-tooltip dd {
+  font-family: var(--font-mono);
+}
+
+.matrix-scroll {
+  max-width: 100%;
+}
+
+.matrix {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: var(--text-xs);
+}
+
+.matrix__caption {
+  padding-bottom: var(--space-2);
+  caption-side: top;
+  text-align: left;
+  color: var(--muted);
+}
+
+.matrix th {
+  padding: 4px 6px;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.matrix thead th {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.matrix tbody th {
+  text-align: right;
+}
+
+.matrix td {
+  min-width: 42px;
+  height: 34px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.matrix td.is-diagonal {
+  outline: 1.5px solid var(--text);
+  outline-offset: -1.5px;
+}
+
+.matrix .matrix__recall {
+  background: none;
+  color: var(--muted);
+}
+
+.matrix__corner {
+  display: grid;
+  font-size: 0.6rem !important;
+  text-align: left;
+  color: var(--muted) !important;
+}
+
+.card-table td {
+  min-width: 160px;
+  font-size: var(--text-xs);
+  vertical-align: top;
+}
+
+@media (max-width: 1079px) {
+  .models-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-index {
+    position: sticky;
+    top: calc(var(--topbar-height));
+    z-index: 5;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-index ol {
+    display: flex;
+    overflow-x: auto;
+    border-left: 0;
+    scrollbar-width: none;
+  }
+
+  .section-index a {
+    margin: 0;
+    padding: 10px 10px 8px;
+    border-bottom: 2px solid transparent;
+    border-left: 0;
+    white-space: nowrap;
+  }
+
+  .section-index a.is-active {
+    border-bottom-color: var(--primary);
+  }
+}
+
+/* ---------- Planning ---------- */
+.handoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(90% 120% at 0% 100%, var(--surface-tint), transparent 70%),
+    var(--surface);
+}
+
+.handoff > div {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 62ch;
+}
+
+.handoff h2 {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+}
+
+.handoff p:not(.eyebrow) {
+  color: var(--text-2);
+}
+
+.budget-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.budget-bar__label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.budget-bar__note {
+  flex: 1 1 260px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.planting-sites {
+  max-height: 360px;
+}
+
+.view--planting,
+.view--ml {
+  gap: var(--space-8);
+}
+
+/* Five budgets do not fit one row on a phone: show them as a 3-column grid, never wider than the page. */
+.budget-bar {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .budget-bar .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .budget-bar .segmented button {
+    padding: 0 var(--space-2);
   }
 }

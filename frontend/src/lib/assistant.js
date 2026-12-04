@@ -153,7 +153,7 @@ export function answerQuestion(id, context = {}) {
         points: CRITERIA.map((criterion) => `${formatNumber(weights[criterion.key] * 100, 1)}% × ${criterion.label}: ${criterion.description}`),
         evidence: [
           { label: "AHP consistency ratio", value: `${formatNumber(ahp.consistency_ratio, 4)} (consistent below 0.10)` },
-          { label: "Scaling", value: "Robust 0–100 scaling across the scored cells (5th–95th percentile, clipped)" },
+          { label: "Scaling", value: "Robust 0–100 scaling across the scored cells (2nd–98th percentile, clipped)" },
         ],
       };
     }
@@ -225,7 +225,7 @@ export function answerQuestion(id, context = {}) {
       };
     case "forecast":
       return {
-        ...unavailable(title, "GreenPulse shows modelled past and current PM estimates only; it does not forecast air quality or compute an official AQI."),
+        ...unavailable(title, "GreenPulse shows modelled past and current PM estimates and a historical evaluation of a next-day exceedance warning (Air Quality page). It does not forecast tomorrow's air quality or compute an official AQI."),
         summary: "Not answered: GreenPulse does not forecast air quality.",
         evidence: [{ label: "What is available", value: "The latest 24-hour modelled PM2.5 / PM10 averages" }],
       };

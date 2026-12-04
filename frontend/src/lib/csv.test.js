@@ -98,6 +98,17 @@ describe("CSV export", () => {
     expect(sites.reduce((sum, site) => sum + Number(site.planned_trees), 0)).toBe(500);
   });
 
+  it("carries the plan's B3 estimate and run identity, or says why B3 is unavailable", () => {
+    const base = { tree_budget: 100, requested_trees: 100, allocated_trees: 100, sites: [] };
+    const done = planCsv({ ...base, air_benefit: { status: "done", removal_kg_per_year: { low: 1.559, central: 6.927, high: 43.295 },
+      decision_run_id: "A-20261204T044447Z-7bb94a65f7", air_run_id: "B-20261204T044451Z-1ed51c75cc" } });
+    expect(done).toContain("# PM2.5 deposited (B3): 6.9 kg/yr central (range 1.6–43.3 kg/yr)");
+    expect(done).toContain("# Allocated trees: 100 of 100 requested");
+    expect(done).toContain("decision A-20261204T044447Z-7bb94a65f7; air quality B-20261204T044451Z-1ed51c75cc");
+    const withheld = planCsv({ ...base, air_benefit: { status: "unavailable", reason: "b3_from_another_decision_run", note: "B3 was built from another planting run." } });
+    expect(withheld).toContain("# PM2.5 deposited (B3): unavailable: B3 was built from another planting run.");
+  });
+
   it("exports a JSON snapshot without NaN or Infinity", () => {
     const environment = { freshness: "stale", averages_24h: { pm2_5: Infinity, pm10: Number.NaN }, records: [{ time: "2026-10-27T10:00", pm2_5: 12.5 }] };
     const snapshot = JSON.parse(JSON.stringify(analysisSnapshot({ ranking, engine: fixture.engine, environment })));

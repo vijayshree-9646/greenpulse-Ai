@@ -34,8 +34,13 @@ async function freshStart(page) {
   });
 }
 
+const PLANNING_PAGES = new Set(["Scenario Lab", "Planting Optimizer"]);
+
 async function openView(page, label, heading) {
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: label }).click();
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  // Scenario Lab and the Planting Optimizer sit under the "Planning" menu (second navigation level).
+  if (PLANNING_PAGES.has(label)) await nav.getByRole("button", { name: "Planning" }).click();
+  await nav.getByRole("link", { name: label }).click();
   await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
 }
 
@@ -68,16 +73,19 @@ test.describe("GreenPulse AI end-to-end workflow", () => {
     await openView(page, "Vegetation Trends", "Historical vegetation analysis");
     await openView(page, "Air Quality", "Air quality and crop fires");
     await openView(page, "Zone Comparison", "Compare campus zones");
-    await openView(page, "Scenario Lab", "What-if weights and planting plans");
-    await openView(page, "Models & validation", "How the models were built and tested");
-    await openView(page, "Insights & Methodology", "Evidence, explanations and limits");
+    await openView(page, "Scenario Lab", "What-if criterion weights");
+    await openView(page, "Planting Optimizer", /Where would .*trees do the most good\?/);
+    await openView(page, "Models & Validation", "Every model, its baseline and its limits");
+    await openView(page, "Insights", "Evidence, explanations and limits");
     await page.goBack();
-    await expect(page.getByRole("heading", { level: 1, name: "How the models were built and tested" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Every model, its baseline and its limits" })).toBeVisible();
     await page.goForward();
     await expect(page.getByRole("heading", { level: 1, name: "Evidence, explanations and limits" })).toBeVisible();
-    // The old ML page link still lands on the new page.
+    // Old links still land on the new pages.
     await page.goto("/#/ml");
-    await expect(page.getByRole("heading", { level: 1, name: "How the models were built and tested" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Every model, its baseline and its limits" })).toBeVisible();
+    await page.goto("/#/optimizer");
+    await expect(page.getByRole("heading", { level: 1, name: /Where would .*trees do the most good\?/ })).toBeVisible();
 
     expect(problems).toEqual([]);
   });
@@ -154,7 +162,7 @@ test.describe("GreenPulse AI end-to-end workflow", () => {
     await expect(page.locator(".recharts-line-curve").first()).toBeVisible();
     await page.getByRole("group", { name: "Analysis unit" }).getByRole("button", { name: "Zone" }).click();
     await page.getByRole("button", { name: "Landsat" }).click();
-    await expect(page.locator(".source-note")).toContainText("not directly comparable with Sentinel-2");
+    await expect(page.locator(".source-note").filter({ hasText: "not directly comparable with Sentinel-2" })).toBeVisible();
     await expect(page.getByText("Baseline (2014)")).toBeVisible();
 
     expect(problems).toEqual([]);
@@ -172,7 +180,7 @@ test.describe("GreenPulse AI end-to-end workflow", () => {
     await page.getByRole("button", { name: "Export CSV" }).click();
     expect((await comparisonDownload).suggestedFilename()).toMatch(/^greenpulse-comparison-z03-z05-z02-\d{4}-\d{2}-\d{2}\.csv$/);
 
-    await openView(page, "Scenario Lab", "What-if weights and planting plans");
+    await openView(page, "Scenario Lab", "What-if criterion weights");
     await expect(page.getByText("Hypothetical scenario — not the official AHP ranking", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("These are the official AHP weights, so the scenario reproduces the official ranking.")).toBeVisible();
     const builtUp = page.getByRole("spinbutton", { name: "Built-up raw weight" });
@@ -183,21 +191,25 @@ test.describe("GreenPulse AI end-to-end workflow", () => {
     await expect(page.getByText("These are the official AHP weights, so the scenario reproduces the official ranking.")).toBeVisible();
 
     // Planting plan: switch budgets (precomputed by the optimiser) and export.
+    await openView(page, "Planting Optimizer", /Where would 200 trees do the most good\?/);
     const budgets = page.getByRole("group", { name: "Number of trees" });
     await expect(budgets.getByRole("button", { name: "200 trees" })).toHaveAttribute("aria-pressed", "true");
     await budgets.getByRole("button", { name: "500 trees" }).click();
     await expect(budgets.getByRole("button", { name: "500 trees" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".planting .stat-tile").first()).toContainText("500 /");
+    await expect(page.getByRole("heading", { level: 1, name: "Where would 500 trees do the most good?" })).toBeVisible();
+    await expect(page.locator(".keyfig").first()).toContainText("500 / 500");
+    // The comparison uses baselines that obey the same constraints; the legacy unconstrained greedy is only a reference.
+    await expect(page.getByText(/same constraints/).first()).toBeVisible();
     const planDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Plan CSV" }).click();
     const plan = await planDownload;
     expect(plan.suggestedFilename()).toMatch(/^greenpulse-planting-plan-500-trees-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(await readFile(await plan.path(), "utf8")).toContain("not verified planting sites");
-    await page.getByRole("button", { name: "Show on map" }).click();
+    await page.getByRole("button", { name: "Show plan on map" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Campus priority map" })).toBeVisible();
     await expect(page.locator(".map-chip")).toContainText("Planting plan");
 
-    await openView(page, "Insights & Methodology", "Evidence, explanations and limits");
+    await openView(page, "Insights", "Evidence, explanations and limits");
     await expect(page.getByRole("heading", { name: "How the priority is calculated" })).toBeVisible();
     await page.getByRole("button", { name: "Are the air-quality readings from campus sensors?" }).click();
     await expect(page.locator(".assistant__summary")).toContainText("No. The values are modelled");
@@ -230,14 +242,24 @@ test.describe("GreenPulse AI end-to-end workflow", () => {
     await expect(page.getByText("Modelled air-quality estimates near TIET campus, not readings from campus sensors.")).toBeVisible();
     await expect(page.getByText(/None — regional context only/)).toBeVisible();
     // Part B sections read the saved model results (/api/air/*).
-    for (const title of ["Now", "Why is the air bad?", "Fewer fires, cleaner air?", "Patiala this season", "Tomorrow", "Trees and air", "How we tested it"]) {
+    const sections = [
+      "Current regional conditions", "Monitoring network and coverage", "What drives October–November PM2.5",
+      "Fewer crop fires, cleaner air?", "Station-level evaluation, Oct–Nov 2026 holdout", "Historical next-day warning evaluation",
+      "Trees and air, for the selected planting plan", "Validation and methodology",
+    ];
+    for (const title of sections) {
       await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeVisible();
     }
-    await expect(page.getByText("Fewer crop fires have not meant cleaner October-November air.")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: /sections/i }).getByRole("link")).toHaveCount(sections.length);
+    await expect(page.getByText("Fewer crop fires have not meant cleaner October-November air.").first()).toBeVisible();
     await expect(page.getByRole("img", { name: /Patiala, October-November 2026/ })).toBeVisible();
-    await page.getByRole("button", { name: "Khanna", exact: true }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Khanna this season" })).toBeVisible();
+    await page.getByRole("group", { name: "Monitor" }).getByRole("button", { name: "Khanna", exact: true }).click();
+    await expect(page.getByRole("img", { name: /Khanna, October-November 2026/ })).toBeVisible();
+    // The B2 section is a historical evaluation with explicit issue and target dates, never a forecast.
     await expect(page.getByText(/Not a live forecast/).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Tomorrow/ })).toHaveCount(0);
+    // B3 follows the shared planting budget.
+    await expect(page.locator("#section-trees-title")).toBeVisible();
     await expect(page.getByRole("group", { name: "Chart range" })).toBeVisible();
     await page.getByRole("button", { name: "7D" }).click();
 
@@ -291,7 +313,7 @@ test.describe("GreenPulse AI end-to-end workflow", () => {
     await page.getByRole("region", { name: "Zone ranking table" }).getByRole("button", { name: "Central Zone" }).click();
     await page.getByRole("button", { name: "Tree cover", exact: true }).click();
     await page.getByRole("button", { name: "Zone priority", exact: true }).click();
-    await openView(page, "Scenario Lab", "What-if weights and planting plans");
+    await openView(page, "Scenario Lab", "What-if criterion weights");
     await openView(page, "Spatial Explorer", "Campus priority map");
     release();
 

@@ -23,8 +23,8 @@ from .prompts import SYSTEM_PROMPT, sanitize_answer, split_follow_ups
 from .runs import ModelCooldowns, RunProgress
 from .schemas import ChatRequest, ChatResponse, HistoryMessage
 from .settings import AISettings
+from .grounding import check_answer, correction_prompt, suppress
 from .tools import TOOLS, AnalysisSnapshot, ToolResult, function_declarations, run_tool
-from .verify import verify_figures
 
 logger = logging.getLogger("greenpulse.ai")
 
@@ -34,6 +34,7 @@ RETRY_MIN_REMAINING_SECONDS = 8.0
 FALLBACK_RESERVE_SECONDS = 15.0
 MIN_FALLBACK_SECONDS = 5.0
 TOOL_TIMEOUT_SECONDS = 20.0
+CORRECTION_MIN_SECONDS = 5.0  # one bounded rewrite only when this much of the request's time is left
 MAX_OUTPUT_TOKENS = 4096
 # The most specific visual wins when several tools ran.
 VISUAL_PRIORITY = ["compare_zones", "get_scenario_comparison", "get_vegetation_history", "get_zone_details", "get_zone_rankings"]
@@ -87,6 +88,12 @@ def _empty_answer_error(response: Any) -> AIError:
     if reason_name in MALFORMED_REASONS:
         return AIError("invalid_output")
     return AIError("empty_response")
+
+
+def _brief(problem: dict[str, Any]) -> dict[str, Any]:
+    """What the UI and logs need about one problem claim."""
+    return {key: problem.get(key) for key in ("text", "status", "entity", "expected", "belongs_to", "metric_id", "run_id", "reason")
+            if problem.get(key) is not None}
 
 
 def default_follow_ups(context: ValidatedContext, tool_names: list[str], results: list[ToolResult]) -> list[str]:
@@ -255,7 +262,7 @@ class CopilotAgent:
                 raise
             if self.cooldowns is not None:
                 self.cooldowns.clear(model)
-            return self._finish(final, model, fallback_reason, request, context, turn, progress)
+            return await self._finish(final, model, fallback_reason, request, context, turn, progress, deadline, declarations)
         raise AIError("invalid_output")  # pragma: no cover - order always holds at least one model
 
     async def _model_turn(
@@ -321,7 +328,14 @@ class CopilotAgent:
             contents.append(types.Content(role="user", parts=parts))
         raise AIError("invalid_output")
 
-    def _finish(
+    def _clean(self, text: str) -> tuple[str, list[str]]:
+        body, follow_ups = split_follow_ups(text)
+        answer = sanitize_answer(body, config.AI_MAX_ANSWER_CHARS)
+        if self.settings.api_key:
+            answer = answer.replace(self.settings.api_key, "[REDACTED]")
+        return answer, follow_ups
+
+    async def _finish(
         self,
         final: Any,
         model: str,
@@ -330,23 +344,71 @@ class CopilotAgent:
         context: ValidatedContext,
         turn: "_TurnState",
         progress: RunProgress,
+        deadline: float,
+        declarations: list[dict[str, Any]],
     ) -> dict[str, Any]:
         settings = self.settings
         text = _answer_text(final)
         if not text:
             raise _empty_answer_error(final)
-        body, follow_ups = split_follow_ups(text)
-        answer = sanitize_answer(body, config.AI_MAX_ANSWER_CHARS)
-        if settings.api_key:
-            answer = answer.replace(settings.api_key, "[REDACTED]")
+        answer, follow_ups = self._clean(text)
         if not answer:
             raise AIError("empty_response")
         progress.set_stage("finalising", "Checking figures against the evidence")
+        verification, answer, follow_ups = await self._verify(answer, follow_ups, model, request, context, turn, progress,
+                                                              deadline, declarations)
         used_fallback = model != settings.model
         return self._build_response(
             progress.request_id, request, context, answer, follow_ups, turn.results, turn.payloads, turn.traces,
-            model=model, fallback_reason=fallback_reason if used_fallback else None,
+            model=model, fallback_reason=fallback_reason if used_fallback else None, verification=verification,
         )
+
+    async def _verify(self, answer: str, follow_ups: list[str], model: str, request: ChatRequest, context: ValidatedContext,
+                      turn: "_TurnState", progress: RunProgress, deadline: float,
+                      declarations: list[dict[str, Any]]) -> tuple[dict[str, Any], str, list[str]]:
+        """Claim-level check; at most one bounded correction; then remove what still does not match."""
+        grounded = [fact for _, result in turn.results for fact in result.grounded]
+        extra = [*context.numbers(), *(float(m.group()) for m in re.finditer(r"\d+(?:\.\d+)?", request.message))]
+        texts = [request.message]
+        report = check_answer(answer, grounded, turn.payloads, extra, texts)
+        correction: dict[str, Any] | None = None
+        if report["problems"]:
+            correction = {"attempted": False, "first_draft_problems": [_brief(p) for p in report["problems"][:8]]}
+            if deadline - self._now() > CORRECTION_MIN_SECONDS:
+                correction["attempted"] = True
+                progress.set_stage("correcting", "Correcting figures that did not match the data")
+                contents = build_contents(request.history, context, request.message, self.settings.max_history_messages)
+                contents.append(types.Content(role="model", parts=[types.Part(text=answer)]))
+                contents.append(types.Content(role="user", parts=[types.Part(text=correction_prompt(report, grounded))]))
+                try:
+                    response = await self._generate(model, contents, self._config(model, declarations, False), deadline,
+                                                    reserve=0.0, may_retry=False)
+                    rewritten = _answer_text(response) if not getattr(response, "function_calls", None) else ""
+                    new_answer, new_follow_ups = self._clean(rewritten) if rewritten else ("", [])
+                    if new_answer:
+                        answer, follow_ups = new_answer, new_follow_ups or follow_ups
+                        report = check_answer(answer, grounded, turn.payloads, extra, texts)
+                        correction["resolved"] = not report["problems"]
+                    else:
+                        correction["resolved"] = False
+                        correction["error"] = "empty_response"
+                except AIError as error:  # a failed rewrite never fails the answer: the check below still applies
+                    correction["resolved"] = False
+                    correction["error"] = error.category
+        removed: list[str] = []
+        if report["problems"]:
+            problems = report["problems"]
+            answer, removed = suppress(answer, report, grounded)
+            status = "suppressed"
+        else:
+            problems = []
+            status = "corrected" if correction and correction.get("resolved") else report["status"]
+        verification = {
+            "status": status, "checked": report["checked"], "unverified": [p["text"] for p in problems][:8],
+            "grounded": report["grounded"], "problems": [_brief(p) for p in problems[:12]], "correction": correction,
+            "removed": [text[:240] for text in removed[:12]], "run_ids": sorted({f["run_id"] for f in grounded if f.get("run_id")}),
+        }
+        return verification, answer, follow_ups
 
     def _build_response(
         self,
@@ -361,6 +423,7 @@ class CopilotAgent:
         *,
         model: str,
         fallback_reason: str | None = None,
+        verification: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         evidence: dict[str, dict[str, Any]] = {}
         facts: dict[str, dict[str, Any]] = {}
@@ -378,10 +441,12 @@ class CopilotAgent:
             if name in by_name and by_name[name].visual:
                 visual = by_name[name].visual
                 break
-        user_numbers: list[float] = []
-        for match in re.finditer(r"\d+(?:\.\d+)?", request.message):
-            user_numbers.append(float(match.group()))
-        verification = verify_figures(answer, payloads, [*context.numbers(), *user_numbers])
+        if verification is None:
+            grounded = [fact for _, result in results for fact in result.grounded]
+            extra = [*context.numbers(), *(float(m.group()) for m in re.finditer(r"\d+(?:\.\d+)?", request.message))]
+            report = check_answer(answer, grounded, payloads, extra, [request.message])
+            verification = {"status": report["status"], "checked": report["checked"], "unverified": report["unverified"],
+                            "grounded": report["grounded"], "problems": [_brief(p) for p in report["problems"]]}
         if not follow_ups:
             follow_ups = default_follow_ups(context, [name for name, _ in results], [result for _, result in results])
         payload = {

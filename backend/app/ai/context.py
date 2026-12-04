@@ -22,9 +22,26 @@ logger = logging.getLogger("greenpulse.ai")
 AIR_QUALITY_RANGES = {24, 48, 168}
 # Mirrors frontend/src/lib/air.js STATIONS (the CPCB monitors with an Oct-Nov 2026 season series).
 AIR_QUALITY_STATIONS = {"Patiala", "Ludhiana", "Khanna", "Mandi Gobindgarh"}
-TREND_DATASETS = {"sentinel": "Sentinel-2 seasonal composite", "landsat": "Landsat annual composite (secondary context)"}
-TREND_UNITS = {"zone", "cell"}
-TREND_METRICS = {"ndvi": "NDVI", "green": "green cover"}
+TREND_DATASETS = {"sentinel": "Sentinel-2 seasonal composite", "landsat": "Landsat annual composite (secondary context)",
+                  "monthly": "Sentinel-2 monthly NDVI 2019-2025 (seasonal Kendall test)",
+                  "lst": "Landsat summer land surface temperature (not air temperature)"}
+TREND_UNITS = {"campus", "zone", "cell"}
+TREND_METRICS = {"ndvi": "NDVI", "green": "green cover", "lst": "land surface temperature"}
+MODEL_SECTIONS = {
+    "overview": "Model overview", "integrity": "Run provenance and integrity checks", "audit": "M0 data audit",
+    "trends": "M1/M1b NDVI trend tests", "clusters": "M2 clustering", "anomalies": "M3 anomaly screening",
+    "forecast": "M4 NDVI forecasting (2025 hindcast)", "landcover": "M5 land-cover classifier",
+    "heat": "M6 heat model (land surface temperature)", "decision": "M8 decision engine (AHP, TOPSIS, robustness)",
+    "planting": "M8 planting optimiser and fair baselines", "air-drivers": "B1 drivers of daily PM2.5",
+    "air-warning": "B2 historical next-day exceedance warning", "air-trend": "B4 burning-season fire and PM2.5 trends",
+    "air-trees": "B3 PM2.5 deposition on trees", "reproducibility": "Active run identity and reproducibility",
+    "figures": "Saved figures",
+}
+AIR_SECTIONS = {
+    "now": "Current regional conditions (Open-Meteo / CAMS modelled estimate)", "network": "Monitoring network and data coverage",
+    "drivers": "B1 drivers of regional PM2.5", "trend": "B4 burning-season research", "station": "Station-level 2026 holdout",
+    "warning": "B2 historical next-day warning", "trees": "B3 trees and air (selected planting plan)", "validation": "Validation and methodology",
+}
 FACTOR_LABELS = {criterion["key"]: criterion["label"] for criterion in engine.CRITERIA}
 
 ShortId = Annotated[str, StringConstraints(max_length=40)]
@@ -44,6 +61,9 @@ class ClientContext(BaseModel):
     air_quality_range_hours: int | None = Field(default=None, ge=0, le=10_000)
     air_quality_station: str | None = Field(default=None, max_length=40)
     scenario_weights: dict[str, Any] | None = Field(default=None, max_length=8)
+    planting_budget: int | None = Field(default=None, ge=0, le=100_000)
+    model_section: str | None = Field(default=None, max_length=32)
+    air_section: str | None = Field(default=None, max_length=32)
 
 
 @dataclass
@@ -59,6 +79,9 @@ class ValidatedContext:
     air_quality_range_hours: int | None = None
     air_quality_station: str | None = None
     scenario_weights: dict[str, float] | None = None
+    planting_budget: int | None = None
+    model_section: str | None = None
+    air_section: str | None = None
     notes: list[str] = field(default_factory=list)
     zone_names: dict[str, str] = field(default_factory=dict)
 
@@ -73,6 +96,9 @@ class ValidatedContext:
             "air_quality_range_hours": self.air_quality_range_hours,
             "air_quality_station": self.air_quality_station,
             "scenario_weights": self.scenario_weights,
+            "planting_budget": self.planting_budget,
+            "model_section": self.model_section,
+            "air_section": self.air_section,
         }
 
     def numbers(self) -> list[float]:
@@ -81,6 +107,8 @@ class ValidatedContext:
             values.extend(self.scenario_weights.values())
         if self.air_quality_range_hours:
             values.append(float(self.air_quality_range_hours))
+        if self.planting_budget:
+            values.append(float(self.planting_budget))
         return values
 
     def prompt_block(self) -> str:
@@ -113,10 +141,43 @@ class ValidatedContext:
                 f"- Scenario Lab weights (HYPOTHETICAL, user-adjusted, not the official AHP weights; raw 0-100 values, "
                 f"normalised to 100% when used): {weights}. Use get_scenario_comparison to evaluate them."
             )
+        if self.air_section:
+            lines.append(f"- Air Quality section in view: {AIR_SECTIONS[self.air_section]}")
+        if self.planting_budget:
+            lines.append(
+                f"- Selected planting plan: {self.planting_budget} trees (a precomputed plan; decision support for ground review). "
+                "Use get_planting_plan with this number for its sites, modelled effect and fair comparison, and "
+                "get_tree_air_benefit with it for the conditional PM2.5 deposition estimate."
+            )
+        if self.model_section:
+            lines.append(f"- Models & Validation section in view: {MODEL_SECTIONS[self.model_section]}. Use get_ml_results for its numbers.")
+        runs = _active_runs()
+        if runs:
+            lines.append(f"- Active saved runs: {runs}")
         if self.notes:
             lines.append(f"- Ignored context: {'; '.join(self.notes)}")
         lines.append("Fetch any values you need with the tools; this block only describes the user's current view.")
         return "\n".join(lines)
+
+
+def _active_runs() -> str | None:
+    """Which saved runs the tools read (server-side, never from the browser)."""
+    parts = []
+    try:
+        if engine.available():
+            prov = engine.provenance()
+            parts.append(f"decision engine run {prov.get('run_at_utc') or 'unknown time'} (integrity {prov.get('status')})")
+    except Exception:  # context must never break a conversation
+        logger.warning("Decision run provenance unavailable", exc_info=True)
+    try:
+        from .. import air
+
+        report = air.integrity()
+        if report.get("status") not in (None, "not_run"):
+            parts.append(f"air-quality run {air._generated() or 'unknown time'} (integrity {report.get('status')})")  # noqa: SLF001
+    except Exception:
+        logger.warning("Air-quality run provenance unavailable", exc_info=True)
+    return "; ".join(parts) or None
 
 
 def _finite_weight(value: Any) -> float | None:
@@ -205,5 +266,28 @@ def validate_context(raw: ClientContext, snapshot: AnalysisSnapshot) -> Validate
                 notes.append(f"invalid scenario weight '{str(key)[:24]}'")
         if weights:
             context.scenario_weights = {key: weights.get(key, 0.0) for key in engine.CRITERION_KEYS}
+
+    if raw.planting_budget is not None and context.page in {"planting", "scenario", "air-quality", "models"}:
+        try:
+            budgets = set(engine.plan_budgets()) if engine.available() else set()
+        except Exception:  # a broken run must not break the conversation
+            logger.warning("Plan budgets unavailable while validating AI context", exc_info=True)
+            budgets = set()
+        if raw.planting_budget in budgets:
+            context.planting_budget = raw.planting_budget
+        else:
+            notes.append("planting budget is not one of the precomputed plans")
+
+    if raw.model_section and context.page == "models":
+        if raw.model_section in MODEL_SECTIONS:
+            context.model_section = raw.model_section
+        else:
+            notes.append(f"unknown model section '{raw.model_section[:32]}'")
+
+    if raw.air_section and context.page == "air-quality":
+        if raw.air_section in AIR_SECTIONS:
+            context.air_section = raw.air_section
+        else:
+            notes.append(f"unknown air-quality section '{raw.air_section[:32]}'")
 
     return context

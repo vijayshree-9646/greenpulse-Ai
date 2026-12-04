@@ -121,6 +121,76 @@ function Sources({ response }) {
     </div>
   );
 }
+const PROBLEM_TEXT = {
+  swapped: "belongs to another entity",
+  contradicted: "does not match the data",
+  unit_mismatch: "has the wrong unit",
+  sign_mismatch: "has the wrong sign",
+  ambiguous: "is not tied to a named entity",
+  unsupported: "is not in the retrieved data",
+  unsupported_date: "is not a date in the retrieved data",
+  unsupported_conclusion: "is a conclusion the method does not support",
+};
+
+function problemLine(problem) {
+  const expected = problem.expected !== undefined && problem.expected !== null
+    ? ` (data: ${problem.expected}${problem.entity ? ` for ${problem.entity}` : ""})` : "";
+  return `${problem.text} ${PROBLEM_TEXT[problem.status] || "could not be checked"}${expected}`;
+}
+
+/** What the server's claim-level check found: every figure grounded, one bounded correction, or statements removed. */
+export function VerificationNote({ verification }) {
+  if (!verification) return null;
+  const { status, grounded = 0, problems = [], removed = [], correction } = verification;
+  if (status === "suppressed") {
+    return (
+      <div className="copilot-verify" role="note">
+        <TriangleAlert size={14} aria-hidden="true" />
+        <div>
+          <p>
+            {removed.length > 0
+              ? `${removed.length === 1 ? "One statement was" : `${removed.length} statements were`} removed because ${problems.length === 1 ? "a figure" : "figures"} did not match the data; the figures listed under it come straight from the data.`
+              : "Figures that did not match the data were removed."}
+          </p>
+          {problems.length > 0 && (
+            <ul className="copilot-verify__list">
+              {problems.slice(0, 6).map((problem) => <li key={`${problem.text}-${problem.status}`}>{problemLine(problem)}</li>)}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (status === "corrected") {
+    const first = correction?.first_draft_problems || [];
+    return (
+      <p className="copilot-verify copilot-verify--ok" role="note">
+        <CircleCheck size={14} aria-hidden="true" />
+        <span>
+          Checked against the data after one correction: the first draft had {first.length === 1 ? "a figure" : `${first.length} figures`} that did not match ({first.slice(0, 3).map((p) => p.text).join(", ")}).
+        </span>
+      </p>
+    );
+  }
+  if (status === "unverified_figures" && verification.unverified?.length > 0) {
+    return (
+      <p className="copilot-verify" role="note">
+        <TriangleAlert size={14} aria-hidden="true" />
+        <span>Not found in the retrieved data: {verification.unverified.join(", ")}. Check these figures before relying on them.</span>
+      </p>
+    );
+  }
+  if (status === "verified" && grounded > 0) {
+    return (
+      <p className="copilot-verify copilot-verify--quiet">
+        <CircleCheck size={13} aria-hidden="true" />
+        <span>{grounded === 1 ? "1 figure" : `${grounded} figures`} matched to the data by metric and entity.</span>
+      </p>
+    );
+  }
+  return null;
+}
+
 
 export default function CopilotMessage({ message, latest, busy, canSend, onFollowUp, onRetry }) {
   if (message.role === "user") {
@@ -155,7 +225,6 @@ export default function CopilotMessage({ message, latest, busy, canSend, onFollo
   const response = message.response || {};
   const facts = response.facts || [];
   const followUps = response.follow_ups || [];
-  const unverified = response.verification?.status === "unverified_figures" ? response.verification.unverified : [];
   return (
     <li className="copilot-msg copilot-msg--assistant">
       <span className="copilot-mark copilot-mark--sm" aria-hidden="true">
@@ -179,19 +248,13 @@ export default function CopilotMessage({ message, latest, busy, canSend, onFollo
           </dl>
         )}
         {response.visual && <Visual visual={response.visual} />}
-        {unverified.length > 0 && (
-          <p className="copilot-verify">
-            <TriangleAlert size={14} aria-hidden="true" />
-            <span>
-              Not found in the retrieved data: {unverified.join(", ")}. Check these figures before relying on them.
-            </span>
-          </p>
-        )}
+        <VerificationNote verification={response.verification} />
         <Sources response={response} />
         {response.model && (
           <p className="copilot-answer__model">
             Answered by {response.model}
             {response.fallback_used && ` · fallback because the ${fallbackReasonText(response.fallback_reason)}`}
+            {response.verification?.run_ids?.length > 0 && ` · data from run ${response.verification.run_ids.join(", ")}`}
           </p>
         )}
         {latest && followUps.length > 0 && (

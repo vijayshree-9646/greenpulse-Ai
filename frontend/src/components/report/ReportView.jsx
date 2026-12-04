@@ -104,7 +104,11 @@ export default function ReportView({ summary, ranking, engine, environment, fres
         <ul>
           <li>{plan.trees ?? "—"} trees at {plan.sites ?? "—"} sites; mean cooling in planted cells {formatNumber(plan.mean_cooling_in_planted_cells_c, 2, { suffix: " °C", signed: true })}.</li>
           <li>Trees by zone: {Object.entries(plan.trees_by_zone || {}).map(([zone, trees]) => `${zone} ${trees}`).join(", ") || "—"}.</li>
-          <li>{formatNumber(plan.gain_over_greedy_pct, 1, { signed: true, suffix: "%" })} priority-weighted cooling compared with planting the highest-priority cells first.</li>
+          <li>
+            {formatNumber(plan.gain_over_greedy_pct, 1, { signed: true, suffix: "%" })} priority-weighted cooling compared with planting the highest-priority cells first under the same constraints
+            {plan.gain_over_greedy_benefit_pct !== undefined ? `, ${formatNumber(plan.gain_over_greedy_benefit_pct, 1, { signed: true, suffix: "%" })} compared with greedy by benefit per tree` : ""}.
+            {" "}The run's original greedy baseline ignored the 40% zone cap and is kept only as a reference.
+          </li>
           <li>{plan.caveat || "Cooling is an association from satellite data."} Decision support for ground review, not verified planting sites.</li>
         </ul>
       </section>

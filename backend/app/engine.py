@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from . import config, ml_results
+from . import config, integrity, ml_results
 from .data_loader import load_required_dataset, zone_key
 
 CRITERIA: list[dict[str, Any]] = [
@@ -95,7 +95,30 @@ def _fresh() -> dict[str, Any]:
 
 
 def available() -> bool:
-    return ml_results.available() and (ml_results.ML_DIR / "cell_priority.csv").exists()
+    """True only when a complete, internally consistent decision-engine run is present.
+
+    A mixed or corrupt run (see app/integrity.py) is reported as unavailable instead of being served.
+    """
+    if not (ml_results.available() and (ml_results.ML_DIR / "cell_priority.csv").exists()):
+        return False
+    return bool(integrity.report().get("servable"))
+
+
+def unavailable_reason() -> str:
+    if not (ml_results.available() and (ml_results.ML_DIR / "cell_priority.csv").exists()):
+        return "Decision-engine results not found. Run `python -m ml run` in the backend folder."
+    errors = integrity.report().get("errors") or []
+    return ("The saved ML outputs failed their integrity checks and are not served: " + "; ".join(errors[:3])
+            + ". Re-run `python -m ml run` in the backend folder.") if errors else ""
+
+
+def provenance() -> dict[str, Any]:
+    """Compact integrity/provenance status shown next to every result."""
+    rep = integrity.report()
+    return {"status": rep.get("status"), "run_at_utc": rep.get("run_at_utc"), "run_id": rep.get("run_id"),
+            "stale_inputs": rep.get("stale_inputs") or [],
+            "errors": rep.get("errors") or [],
+            "warnings": [c["detail"] for c in rep.get("checks", []) if c.get("status") == "warning"][:6]}
 
 
 def _decision() -> dict[str, Any]:
@@ -105,25 +128,37 @@ def _decision() -> dict[str, Any]:
     return cache["decision"]
 
 
-def _judgements() -> dict[str, Any]:
-    path = config.BASE_DIR / "ml" / "decision_config.json"
+def _judgements() -> tuple[dict[str, Any], str]:
+    """The pairwise judgements behind the served weights, and where they come from.
+
+    Runs from 4 Dec 2026 save them in decision_summary.json. For older runs the current
+    decision_config.json is used only if its hash still matches the one recorded for the run;
+    otherwise someone has edited the judgements without re-running, and showing them next to
+    the old weights would be wrong.
+    """
+    saved = (_decision().get("ahp") or {}).get("judgements")
+    if isinstance(saved, dict) and saved:
+        return saved, "saved with the run"
+    path = integrity.DECISION_CONFIG_PATH
+    recorded = ((ml_results._json("run_metadata.json") or {}).get("dataset_sha256") or {}).get("decision_config")  # noqa: SLF001
     try:
-        return (json.loads(path.read_text(encoding="utf-8")).get("ahp") or {}).get("judgements") or {}
+        current = integrity._sha256(path)  # noqa: SLF001
+        judgements = (json.loads(path.read_text(encoding="utf-8")).get("ahp") or {}).get("judgements") or {}
     except (OSError, json.JSONDecodeError):
-        return {}
+        return {}, "decision_config.json unreadable"
+    if recorded and current == recorded:
+        return judgements, "decision_config.json (unchanged since the run)"
+    return {}, "decision_config.json changed after the run; re-run `python -m ml run` to use the new judgements"
 
 
 def weights() -> dict[str, float]:
-    """Official AHP weights (sum to 1)."""
+    """Official AHP weights (sum to 1), exactly as saved by the run. Never re-derived."""
     raw = ((_decision().get("ahp") or {}).get("weights") or {})
-    values = {key: float(raw[key]) for key in CRITERION_KEYS if isinstance(raw.get(key), (int, float))}
-    if len(values) != len(CRITERION_KEYS):
-        frame = _frame()
-        # Recover the weights from the saved scores (least squares) if the summary is missing.
-        coefs, *_ = np.linalg.lstsq(frame[[f"{k}_score" for k in CRITERION_KEYS]].to_numpy(float),
-                                    frame["priority_score"].to_numpy(float), rcond=None)
-        values = dict(zip(CRITERION_KEYS, (float(c) for c in coefs)))
-    total = sum(values.values()) or 1.0
+    values = {key: float(raw[key]) for key in CRITERION_KEYS
+              if isinstance(raw.get(key), (int, float)) and not isinstance(raw.get(key), bool) and math.isfinite(raw[key])}
+    total = sum(values.values())
+    if len(values) != len(CRITERION_KEYS) or total <= 0:
+        raise EngineUnavailable("The saved decision summary has no complete set of AHP weights. Run `python -m ml run`.")
     return {key: value / total for key, value in values.items()}
 
 
@@ -150,8 +185,12 @@ def _frame() -> pd.DataFrame:
         present = {src: dst for src, dst in mapping.items() if src in extra.columns}
         if present:
             frame = frame.merge(extra[["cell_id", *present]].rename(columns=present), on="cell_id", how="left")
+    trend_codes = {"significant decline": -1, "significant increase": 1}
     if "s2_trend" in frame:
-        frame["trend_code"] = frame["s2_trend"].map({"significant decline": -1, "significant increase": 1}).fillna(0).astype(int)
+        frame["trend_code"] = frame["s2_trend"].map(trend_codes).fillna(0).astype(int)
+    if "monthly_trend" in frame:
+        # NaN (no monthly series for the cell) stays NaN so the map shows "no data", not "no trend".
+        frame["monthly_trend_code"] = frame["monthly_trend"].map({**trend_codes, "no significant trend": 0})
     frame["zone_id"] = frame["zone_id"].map(zone_key)
     frame = frame.sort_values("priority_rank").reset_index(drop=True)
     cache["frame"] = frame
@@ -306,6 +345,7 @@ def method() -> dict[str, Any]:
     w = weights()
     criteria_text = decision.get("criteria_used") or {}
     meta = ml_results._json("run_metadata.json") or {}  # noqa: SLF001
+    judgements, judgements_source = _judgements()
     return _clean({
         "available": True,
         "name": "AHP-weighted cell priority (M8 decision engine)",
@@ -313,15 +353,19 @@ def method() -> dict[str, Any]:
         "zone_rule": ZONE_RULE,
         "criteria": [{**criterion, "weight": round(w[criterion["key"]], 4), "data": criteria_text.get(criterion["key"])}
                      for criterion in CRITERIA],
-        "scaling": "Each criterion is robust-scaled to 0-100 across the scored cells (5th-95th percentile, clipped).",
+        # Matches backend/ml/decision.py::_robust_scale (quantiles 0.02 and 0.98).
+        "scaling": "Each criterion is robust-scaled to 0-100 across the scored cells (2nd-98th percentile, clipped).",
         "ahp": {
             "weights": {key: round(value, 4) for key, value in w.items()},
             "consistency_ratio": _r(ahp.get("consistency_ratio"), 4),
             "lambda_max": _r(ahp.get("lambda_max"), 4),
             "consistent": ahp.get("consistent_cr_below_0_10"),
             "source": ahp.get("source"),
-            "judgements": _judgements(),
+            "status": "team draft" if "draft" in str(ahp.get("source", "")).lower() else "as configured",
+            "judgements": judgements,
+            "judgements_source": judgements_source,
         },
+        "provenance": provenance(),
         "robustness": decision.get("robustness") or {},
         "top_k": top_k(),
         "cells_scored": decision.get("cells_scored") or len(cells()),
@@ -349,7 +393,14 @@ def plan(trees: int) -> dict[str, Any] | None:
     if result is None:
         return None
     planting = _decision().get("planting") or {}
+    from . import air, planting_eval  # noqa: PLC0415 - both read saved outputs only
+
+    benefit = air.tree_benefit(int(trees))
     return {**result, "available_budgets": plan_budgets(), "default_budget": default_budget(),
+            "requested_trees": int(trees), "allocated_trees": (result.get("metrics") or {}).get("trees"),
+            "solver": planting.get("solver"), "solver_status": (result.get("metrics") or {}).get("milp_status"),
+            "fair_comparison": planting_eval.for_budget(int(trees)),
+            "air_benefit": benefit if isinstance(benefit, dict) else None,
             "assumptions": planting.get("assumptions"), "capacity_rule": planting.get("capacity_rule"),
             "caveat": planting.get("caveat"), "disclaimer": DISCLAIMER}
 
@@ -357,6 +408,12 @@ def plan(trees: int) -> dict[str, Any] | None:
 def plan_summary() -> dict[str, Any]:
     planting = _decision().get("planting") or {}
     optimised = planting.get("optimised_plan") or {}
+    from . import planting_eval  # lazy: planting_eval reads the same saved run
+
+    try:
+        fair = planting_eval.for_budget(int(default_budget())) if default_budget() else None
+    except Exception:  # the summary must load even if the comparison cannot be computed
+        fair = None
     return _clean({
         "default_budget": default_budget(),
         "available_budgets": plan_budgets(),
@@ -364,8 +421,13 @@ def plan_summary() -> dict[str, Any]:
         "sites": optimised.get("sites"),
         "mean_cooling_in_planted_cells_c": optimised.get("mean_cooling_in_planted_cells_c"),
         "trees_by_zone": planting.get("trees_by_zone") or {},
-        "gain_over_greedy_pct": planting.get("milp_gain_over_greedy_priority_pct"),
-        "gain_over_random_pct": planting.get("milp_gain_over_random_pct"),
+        # Gains against baselines that obey the same constraints (the fair comparison).
+        "gain_over_greedy_pct": (fair or {}).get("milp_gain_over_greedy_priority_constrained_pct"),
+        "gain_over_greedy_benefit_pct": (fair or {}).get("milp_gain_over_greedy_benefit_constrained_pct"),
+        "gain_over_random_pct": (fair or {}).get("milp_gain_over_random_constrained_pct"),
+        "baselines_obey_constraints": fair is not None,
+        # The saved run's historical comparison (greedy without the zone cap; its plans are infeasible).
+        "gain_over_unconstrained_greedy_reference_pct": planting.get("milp_gain_over_greedy_priority_pct"),
         "assumptions": planting.get("assumptions"),
         "caveat": planting.get("caveat"),
     })
@@ -428,7 +490,7 @@ def scenario(raw_weights: dict[str, Any], limit: int = 10) -> dict[str, Any] | N
 def dashboard_block() -> dict[str, Any]:
     """What the dashboard needs on first load (the full cell table is served separately)."""
     if not available():
-        return {"available": False, "note": "Decision-engine results not found. Run `python -m ml run` in the backend folder."}
+        return {"available": False, "note": unavailable_reason()}
     ml_cells = ml_results.ml_cells() or {}
     return {"available": True, "method": method(), "zones": zones(), "top_cells": top_cells(10), "plan": plan_summary(),
             "cluster_labels": ml_cells.get("cluster_labels") or {}}

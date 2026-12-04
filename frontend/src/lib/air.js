@@ -6,6 +6,19 @@
 export const STATIONS = ["Patiala", "Ludhiana", "Khanna", "Mandi Gobindgarh"];
 export const DEFAULT_STATION = "Patiala";
 
+/** In-page sections of the Air Quality page, in reading order (ids are shared with the Copilot context). */
+export const AIR_SECTIONS = [
+  { id: "now", n: "A", label: "Current conditions" },
+  { id: "network", n: "B", label: "Monitoring network" },
+  { id: "drivers", n: "C", label: "Drivers" },
+  { id: "trend", n: "D", label: "Burning-season research" },
+  { id: "station", n: "E", label: "Station evaluation" },
+  { id: "warning", n: "F", label: "Historical warning" },
+  { id: "trees", n: "G", label: "Trees and air" },
+  { id: "validation", n: "H", label: "Validation" },
+];
+const AIR_SECTION_IDS = new Set(AIR_SECTIONS.map((section) => section.id));
+
 const finite = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 /** 0.262 -> "26%" (null-safe). */
@@ -78,19 +91,36 @@ export function seasonFacts(rows, threshold = 60) {
   };
 }
 
-/** Warning badge for one probability. */
+/** Badge for one historical exceedance probability (the evaluation is retrospective; outcomes are known). */
 export function warningBadge(probability) {
   const value = finite(probability);
   if (value === null) return { label: "No estimate", tone: "neutral" };
-  return value >= 0.5 ? { label: "Unhealthy likely", tone: "high" } : { label: "Unhealthy unlikely", tone: "low" };
+  return value >= 0.5 ? { label: "Exceedance predicted", tone: "high" } : { label: "No exceedance predicted", tone: "low" };
 }
 
-/** Whether the next-day outcome matched the warning, when the next day is in the data. */
+/** Whether the next-day outcome matched the prediction, when the target day is in the data. */
 export function warningOutcome(station) {
   if (station?.observed_unhealthy_next_day === null || station?.observed_unhealthy_next_day === undefined) return null;
   const said = station.likely_unhealthy;
   const was = station.observed_unhealthy_next_day;
-  return { correct: said === was, text: `Next day: ${finite(station.observed_next_day)?.toFixed(1) ?? "N/A"} µg/m³ (${was ? "unhealthy" : "not unhealthy"})` };
+  return { correct: said === was, text: `Observed on the target day: ${finite(station.observed_next_day)?.toFixed(1) ?? "N/A"} µg/m³ (${was ? "above" : "not above"} the threshold)` };
+}
+
+export const OUTCOME_LABELS = { hit: "Hit", miss: "Miss", "false alarm": "False alarm", "correct no": "Correct no" };
+
+/** Outcome counts for one monitor's evaluation: { hit, miss, falseAlarm, correctNo, total }. */
+export function outcomeCounts(counts) {
+  const get = (key) => finite(counts?.[key]) ?? 0;
+  const hit = get("hit");
+  const miss = get("miss");
+  const falseAlarm = get("false alarm");
+  const correctNo = get("correct no");
+  return { hit, miss, falseAlarm, correctNo, total: hit + miss + falseAlarm + correctNo };
+}
+
+/** The evaluation block of one monitor, matched by short name. */
+export function stationEvaluation(evaluation, station) {
+  return (evaluation || []).find((row) => row.station_short === station) || null;
 }
 
 /** Low / central / high range text, e.g. kg -> "0.9 t (0.2–5.9 t)". */
@@ -121,7 +151,54 @@ export function headline(summary, id) {
   return (summary?.headline || []).find((item) => item.id === id) || null;
 }
 
+/** Fixed-window observed PM2.5 by year ({"2018": 60.9, ...}) -> rows sorted by year. */
+export function fixedWindowRows(observed) {
+  return Object.entries(observed || {})
+    .map(([year, value]) => ({ year: String(year), observed: finite(value) }))
+    .filter((row) => row.observed !== null)
+    .sort((a, b) => a.year.localeCompare(b.year));
+}
+
+/** Coverage table: {year: {station: days}} -> { stations, rows: [{ year, cells: [days|null], min }] }. */
+export function coverageTable(coverage, stations = STATIONS) {
+  const rows = Object.entries(coverage || {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([year, byStation]) => {
+      const cells = stations.map((station) => {
+        const key = Object.keys(byStation || {}).find((name) => name === station || name.includes(station));
+        return key ? finite(byStation[key]) : null;
+      });
+      const present = cells.filter((value) => value !== null);
+      return { year, cells, min: present.length ? Math.min(...present) : null };
+    });
+  return { stations, rows };
+}
+
+/** Trend tests for the B4 table, in a fixed order with plain labels. */
+export function trendRows(trends, labels = {}) {
+  const order = [
+    ["unique_regional_fires_200km", "Unique regional fire detections within 200 km", "detections"],
+    ["fires_200km", "Fires within 200 km of each monitor (per station-day)", "detections"],
+    ["fire_part", "Fire-feature sensitivity (model)", "µg/m³"],
+    ["observed_pm25", "Observed PM2.5", "µg/m³"],
+    ["non_fire_pm25", "Observed minus fire part", "µg/m³"],
+    ["unhealthy_share", "Share of days above 60 µg/m³", "share"],
+  ];
+  return order
+    .filter(([key]) => trends?.[key])
+    .map(([key, label, unit]) => ({
+      key,
+      label,
+      unit,
+      slope: finite(trends[key].sen_slope_per_year),
+      p: finite(trends[key].mann_kendall_p),
+      note: labels[key] || null,
+    }));
+}
+
 /** Context the page shares with the Copilot: IDs and settings only; the server fetches the numbers. */
-export function airViewContext({ range, station }) {
-  return { range, station: STATIONS.includes(station) ? station : DEFAULT_STATION };
+export function airViewContext({ range, station, section }) {
+  const context = { range, station: STATIONS.includes(station) ? station : DEFAULT_STATION };
+  if (AIR_SECTION_IDS.has(section)) context.section = section;
+  return context;
 }

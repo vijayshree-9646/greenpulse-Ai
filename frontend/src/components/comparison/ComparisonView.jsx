@@ -1,8 +1,6 @@
 import { useMemo } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Check, Download, MapPin, RotateCcw } from "lucide-react";
 import { useChartPalette } from "../../context/ThemeContext";
-import { usePreferences } from "../../context/PreferencesContext";
 import { buildSeries, zoneLabel } from "../../lib/analysis";
 import { COMPARISON_METRICS, interpretComparison, MAX_COMPARE, metricSpread, metricValue, toggleZone } from "../../lib/comparison";
 import { CRITERIA } from "../../lib/constants";
@@ -10,8 +8,8 @@ import { dateStamp, downloadText, EXPORT_DISCLAIMER, safeFilename, toCsv } from 
 import { formatNumber, toNumber } from "../../lib/numbers";
 import { zoneContributions } from "../../lib/priority";
 import { EmptyState, PageHeader, Panel, SectionTitle } from "../common/Primitives";
-import ChartTooltip from "../charts/ChartTooltip";
 import CriteriaBar, { CriteriaLegend } from "../charts/CriteriaBar";
+import GroupedHBarChart from "../charts/GroupedHBarChart";
 import TrendChart from "../charts/TrendChart";
 
 function formatMetric(metric, value) {
@@ -21,17 +19,12 @@ function formatMetric(metric, value) {
 
 export default function ComparisonView({ ranking, weights, compareIds, onCompareChange, zoneHistory, onFocusZone }) {
   const palette = useChartPalette();
-  const { reducedMotion } = usePreferences();
   const byId = useMemo(() => new Map(ranking.map((zone) => [String(zone.zone_id), zone])), [ranking]);
   const selected = compareIds.map((id) => byId.get(id)).filter(Boolean);
   const colorFor = (index) => palette.compare[index % palette.compare.length];
   const enough = selected.length >= 2;
   const interpretation = enough ? interpretComparison(selected) : [];
 
-  const barRows = CRITERIA.map((criterion) => ({
-    metric: criterion.short,
-    ...Object.fromEntries(selected.map((zone) => [zone.zone_id, toNumber(zone.criteria?.[criterion.key])])),
-  }));
   const historySeries = selected.map((zone, index) => ({
     key: `z_${zone.zone_id}`,
     label: zoneLabel(zone),
@@ -137,7 +130,7 @@ export default function ComparisonView({ ranking, weights, compareIds, onCompare
                 </tbody>
               </table>
             </div>
-            <p className="fine-print">Criterion scores are 0–100 (higher = greater need). Green cover, tree cover, built-up share and NDVI change are descriptive indicators, not part of the priority.</p>
+            <p className="fine-print">Criterion scores are 0–100 (higher = greater need). Green cover, tree cover, built-up share and NDVI change describe the zones; they are not part of the priority. Green cover comes from Sentinel-2 NDVI; tree and built-up shares are Dynamic World labels, which call 278 of the 403 scored cells entirely built, so read them as coarse labels, not measured area.</p>
             <div className="selection__actions">
               {selected.map((zone) => (
                 <button key={zone.zone_id} type="button" className="button button--ghost button--sm" onClick={() => onFocusZone(zone.zone_id)}>
@@ -147,50 +140,41 @@ export default function ComparisonView({ ranking, weights, compareIds, onCompare
             </div>
           </Panel>
 
-          <div className="two-col">
-            <Panel aria-labelledby="compare-bars-title">
-              <SectionTitle id="compare-bars-title" as="h3" title="Criterion scores" description="Area-weighted mean of the cell scores (0–100)." />
-              <div className="chart-frame" style={{ height: 300 }} role="img" aria-label="Grouped bars of the four criterion scores for the selected zones">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={barRows} margin={{ top: 8, right: 8, left: 0, bottom: 4 }} barGap={2} barCategoryGap="24%">
-                    <CartesianGrid vertical={false} stroke={palette.grid} />
-                    <XAxis dataKey="metric" tickLine={false} axisLine={{ stroke: palette.axis }} tick={{ fill: palette.text, fontSize: 12 }} />
-                    <YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={40} tick={{ fill: palette.text, fontSize: 12 }} />
-                    <Tooltip
-                      cursor={{ fill: palette.grid, opacity: 0.5 }}
-                      isAnimationActive={false}
-                      wrapperStyle={{ zIndex: 5, pointerEvents: "none" }}
-                      content={<ChartTooltip formatValue={(value) => (value === null || value === undefined ? "No data" : `${formatNumber(value, 1)} / 100`)} />}
-                    />
-                    <Legend verticalAlign="top" height={28} iconType="square" wrapperStyle={{ fontSize: 12, color: palette.text }} />
-                    {selected.map((zone, index) => (
-                      <Bar key={zone.zone_id} dataKey={zone.zone_id} name={zoneLabel(zone)} fill={colorFor(index)} radius={[4, 4, 0, 0]} isAnimationActive={!reducedMotion} animationDuration={400} />
-                    ))}
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Panel>
-            <Panel aria-labelledby="compare-contrib-title">
-              <SectionTitle id="compare-contrib-title" as="h3" title="Priority by criterion" description="Weighted points per criterion (bar length = zone priority)." />
-              <CriteriaLegend compact weights={weights} />
-              <ul className="contrib-list">
-                {selected.map((zone, index) => (
-                  <li key={zone.zone_id}>
-                    <span className="compare-head"><i style={{ backgroundColor: colorFor(index) }} aria-hidden="true" />{zoneLabel(zone)}</span>
-                    <CriteriaBar parts={zoneContributions(zone)} total={zone.mean_priority} label={zoneLabel(zone)} />
-                  </li>
-                ))}
-              </ul>
-            </Panel>
+          <div className="two-col compare-charts">
+            <GroupedHBarChart
+              title="Criterion scores"
+              subtitle="Area-weighted mean of the 50 m cell scores; 0–100, higher means greater need."
+              categories={CRITERIA.map((criterion) => ({ key: criterion.key, label: criterion.label }))}
+              series={selected.map((zone, index) => ({ key: String(zone.zone_id), label: zoneLabel(zone), color: colorFor(index) }))}
+              value={(criterionKey, zoneId) => toNumber(byId.get(zoneId)?.criteria?.[criterionKey])}
+              domain={[0, 100]}
+              unit="score"
+              digits={1}
+              labelWidth={130}
+              source="decision engine (engine.py), committed AHP run"
+            />
+            <div className="stack">
+              <Panel aria-labelledby="compare-contrib-title">
+                <SectionTitle id="compare-contrib-title" as="h3" title="Priority by criterion" description="Weighted points per criterion (bar length = zone priority)." />
+                <CriteriaLegend compact weights={weights} />
+                <ul className="contrib-list">
+                  {selected.map((zone, index) => (
+                    <li key={zone.zone_id}>
+                      <span className="compare-head"><i style={{ backgroundColor: colorFor(index) }} aria-hidden="true" />{zoneLabel(zone)}</span>
+                      <CriteriaBar parts={zoneContributions(zone)} total={zone.mean_priority} label={zoneLabel(zone)} />
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+              <Panel aria-labelledby="compare-history-title">
+                <SectionTitle id="compare-history-title" as="h3" title="Sentinel-2 NDVI history" description="Mean NDVI of the October–December composite each year, for the selected zones." />
+                <ul className="chart-key" aria-label="Series key">
+                  {historySeries.map((item) => <li key={item.key}><i className="chart-key__line" style={{ backgroundColor: item.color }} aria-hidden="true" />{item.label}</li>)}
+                </ul>
+                <TrendChart series={historySeries} metric="ndvi" height={300} ariaLabel="NDVI history of the compared zones" />
+              </Panel>
+            </div>
           </div>
-
-          <Panel aria-labelledby="compare-history-title">
-            <SectionTitle id="compare-history-title" as="h3" title="Sentinel-2 NDVI history" description="Seasonal composites from the same season each year for the selected zones." />
-            <ul className="chart-key" aria-label="Series key">
-              {historySeries.map((item) => <li key={item.key}><i className="chart-key__line" style={{ backgroundColor: item.color }} aria-hidden="true" />{item.label}</li>)}
-            </ul>
-            <TrendChart series={historySeries} metric="ndvi" height={300} ariaLabel="NDVI history of the compared zones" />
-          </Panel>
         </>
       )}
     </div>

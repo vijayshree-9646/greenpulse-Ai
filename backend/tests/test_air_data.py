@@ -59,7 +59,13 @@ def test_fire_features_rings_upwind_and_lag():
     assert day.fires_50km == 2 and day.fires_100km == 2 and day.fires_200km == 3
     assert day.fires_upwind_200km == 2           # NW and W fires, not the SE one
     assert feats.loc["2022-01-03"].fires_200km_prev == 3
-    assert feats.loc["2022-01-01"].fires_200km == 0
+    # A day before the export starts is unknown, not "no fires".
+    assert np.isnan(feats.loc["2022-01-01"].fires_200km)
+    assert np.isnan(feats.loc["2022-01-04"].fires_200km)
+    # With the export's stated coverage, a covered day without detections is a genuine zero.
+    covered = ad.fire_features(fires, stations, weather, coverage=("2022-01-01", "2022-01-03")).set_index("date")
+    assert covered.loc["2022-01-01"].fires_200km == 0 and covered.loc["2022-01-03"].fires_200km == 0
+    assert np.isnan(covered.loc["2022-01-04"].fires_200km)
 
 
 def test_build_dataset_filters_coverage_and_adds_calendar():

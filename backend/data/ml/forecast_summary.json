@@ -21,7 +21,13 @@
       "landsat_hist_mean",
       "landsat_hist_slope"
     ],
-    "leakage_rule": "features for target year t use only data from years <= t-1"
+    "leakage_rule": "features for target year t use only data from years <= t-1",
+    "imputation": "median of the training rows only",
+    "targets": {
+      "absolute": "Oct-Dec Sentinel-2 NDVI of the cell in the target year",
+      "relative": "campus-relative NDVI: the cell's NDVI minus the campus mean of the same year (not a year-on-year change)"
+    },
+    "nature": "retrospective prediction of 2025 (hindcast), not a forecast of 2026"
   },
   "absolute": {
     "baselines": {
@@ -137,19 +143,19 @@
           "max_depth": 3,
           "n_estimators": 300
         },
-        "validation_2024_mae": 0.0880329,
+        "validation_2024_mae": 0.0890737,
         "test_2025": {
-          "mae": 0.0490566,
-          "rmse": 0.0688076,
-          "r2": 0.788931,
-          "bias": -0.00750949,
+          "mae": 0.0498101,
+          "rmse": 0.0699568,
+          "r2": 0.781821,
+          "bias": -0.00779457,
           "n": 403
         },
         "vs_persistence": {
-          "mae_difference": -0.00366877,
+          "mae_difference": -0.00291526,
           "ci95": [
-            -0.00609839,
-            -0.0011671
+            -0.00540741,
+            -0.000315411
           ],
           "a_better_with_95pct_confidence": true,
           "b_better_with_95pct_confidence": false
@@ -217,10 +223,61 @@
     },
     "spatial_holdout": {
       "model": "random_forest",
+      "config_index": 0,
       "block_size_m": 150,
       "folds": 5,
       "model_mae_mean": 0.048934,
-      "persistence_mae_mean": 0.0527249
+      "persistence_mae_mean": 0.0527249,
+      "note": "configuration chosen on 2024 rows of all cells, so held-out blocks informed the choice (reference only)"
+    },
+    "spatial_holdout_reselected": {
+      "selection": "family and configuration re-selected in every fold on 2024 validation rows of the training blocks only",
+      "block_size_m": 150,
+      "folds": 5,
+      "chosen_per_fold": [
+        {
+          "model": "random_forest",
+          "config_index": 0
+        },
+        {
+          "model": "xgboost",
+          "config_index": 0
+        },
+        {
+          "model": "random_forest",
+          "config_index": 0
+        },
+        {
+          "model": "random_forest",
+          "config_index": 0
+        },
+        {
+          "model": "random_forest",
+          "config_index": 0
+        }
+      ],
+      "model_mae": 0.0491151,
+      "persistence_mae": 0.0527254,
+      "vs_persistence_block_bootstrap": {
+        "mae_difference": -0.00361032,
+        "ci95": [
+          -0.00752487,
+          0.000400939
+        ],
+        "blocks": 52,
+        "a_better_with_95pct_confidence": false,
+        "b_better_with_95pct_confidence": false
+      }
+    },
+    "vs_persistence_block_bootstrap": {
+      "mae_difference": -0.00475643,
+      "ci95": [
+        -0.00872117,
+        -0.000521838
+      ],
+      "blocks": 52,
+      "a_better_with_95pct_confidence": true,
+      "b_better_with_95pct_confidence": false
     }
   },
   "relative": {
@@ -337,19 +394,19 @@
           "max_depth": 3,
           "n_estimators": 300
         },
-        "validation_2024_mae": 0.0468511,
+        "validation_2024_mae": 0.0471245,
         "test_2025": {
-          "mae": 0.0509579,
-          "rmse": 0.0705483,
-          "r2": 0.778116,
-          "bias": 0.00659964,
+          "mae": 0.0509275,
+          "rmse": 0.0707166,
+          "r2": 0.777056,
+          "bias": 0.00673862,
           "n": 403
         },
         "vs_persistence": {
-          "mae_difference": 0.00602436,
+          "mae_difference": 0.00599389,
           "ci95": [
-            0.00352028,
-            0.0084159
+            0.00344961,
+            0.00842011
           ],
           "a_better_with_95pct_confidence": false,
           "b_better_with_95pct_confidence": true
@@ -417,10 +474,61 @@
     },
     "spatial_holdout": {
       "model": "ridge",
+      "config_index": 0,
       "block_size_m": 150,
       "folds": 5,
       "model_mae_mean": 0.0515794,
-      "persistence_mae_mean": 0.0449304
+      "persistence_mae_mean": 0.0449304,
+      "note": "configuration chosen on 2024 rows of all cells, so held-out blocks informed the choice (reference only)"
+    },
+    "spatial_holdout_reselected": {
+      "selection": "family and configuration re-selected in every fold on 2024 validation rows of the training blocks only",
+      "block_size_m": 150,
+      "folds": 5,
+      "chosen_per_fold": [
+        {
+          "model": "ridge",
+          "config_index": 0
+        },
+        {
+          "model": "xgboost",
+          "config_index": 0
+        },
+        {
+          "model": "ridge",
+          "config_index": 0
+        },
+        {
+          "model": "ridge",
+          "config_index": 0
+        },
+        {
+          "model": "ridge",
+          "config_index": 0
+        }
+      ],
+      "model_mae": 0.0514923,
+      "persistence_mae": 0.0449336,
+      "vs_persistence_block_bootstrap": {
+        "mae_difference": 0.00655874,
+        "ci95": [
+          0.00340855,
+          0.00962529
+        ],
+        "blocks": 52,
+        "a_better_with_95pct_confidence": false,
+        "b_better_with_95pct_confidence": true
+      }
+    },
+    "vs_persistence_block_bootstrap": {
+      "mae_difference": 0.00620797,
+      "ci95": [
+        0.00316123,
+        0.00923803
+      ],
+      "blocks": 52,
+      "a_better_with_95pct_confidence": false,
+      "b_better_with_95pct_confidence": true
     }
   }
 }

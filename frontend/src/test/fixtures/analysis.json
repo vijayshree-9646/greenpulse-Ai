@@ -48,7 +48,7 @@
      "data": "NDBI 2025"
     }
    ],
-   "scaling": "Each criterion is robust-scaled to 0-100 across the scored cells (5th-95th percentile, clipped).",
+   "scaling": "Each criterion is robust-scaled to 0-100 across the scored cells (2nd-98th percentile, clipped).",
    "ahp": {
     "weights": {
      "heat": 0.3509,

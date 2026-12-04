@@ -1,120 +1,121 @@
-import { useEffect, useState } from "react";
-import { BrainCircuit, ShieldCheck } from "lucide-react";
-import { getMlSummary, isAbortError, mlFigureUrl } from "../../api";
-import { CRITERIA } from "../../lib/constants";
-import { formatMetric, metricLabel, verdictTone } from "../../lib/ml";
+import { useEffect, useMemo, useRef } from "react";
+import { BrainCircuit, CheckCircle2, CircleAlert, CircleX, Info, ShieldCheck } from "lucide-react";
 import { formatNumber } from "../../lib/numbers";
-import Badge from "../common/Badge";
-import { Alert, EmptyState, PageHeader, Panel, SectionTitle, Skeleton, StatTile } from "../common/Primitives";
+import { Alert, EmptyState, PageHeader, Skeleton } from "../common/Primitives";
+import SectionIndex from "../common/SectionIndex";
+import { useSectionTracking } from "../../hooks/useSectionTracking";
+import { AtlasSection, Evidence, FigureEvidence, KeyFigures } from "./ModelParts";
+import { AnomalySection, ClusterSection, ForecastSection, TrendSection } from "./SectionsObserve";
+import { DecisionSection, HeatSection, LandcoverSection } from "./SectionsDecide";
+import { AirModelSections, PlantingFairSection } from "./SectionsAir";
+import { useAirSummary } from "../../hooks/useAirSummary";
+import { MODEL_SECTIONS } from "./sections";
+import { useModelData } from "./useModelData";
 import "../../styles/ml.css";
 
-const LABELS = new Map(CRITERIA.map((criterion) => [criterion.key, criterion.label]));
-const judgementLabel = (pair) => pair.split(" vs ").map((key) => LABELS.get(key) || key).join(" vs ");
 
-function useMlSummary() {
-  const [state, setState] = useState({ status: "loading", summary: null, error: null });
-  useEffect(() => {
-    const controller = new AbortController();
-    getMlSummary({ signal: controller.signal })
-      .then((summary) => setState({ status: "ready", summary, error: null }))
-      .catch((error) => {
-        if (!isAbortError(error)) setState({ status: "error", summary: null, error: error.message });
-      });
-    return () => controller.abort();
-  }, []);
-  return state;
+const CHECK_ICON = { ok: CheckCircle2, warning: CircleAlert, error: CircleX, info: Info };
+const STATUS_TEXT = {
+  ok: "All integrity checks pass",
+  warning: "Integrity checks pass with warnings",
+  stale: "Inputs changed since this run",
+  error: "Integrity checks failed",
+};
+
+function formatRunTime(value) {
+  if (!value) return "unknown";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";
 }
 
-export function ModelCard({ card }) {
-  const metrics = Object.entries(card.metrics || {}).filter(([, value]) => value !== null && value !== undefined);
+function IntegritySection({ integrity, run, error }) {
+  if (!integrity) {
+    return (
+      <AtlasSection id="integrity" index="01" title="Where these numbers come from">
+        <Alert tone="warning" title="Integrity report unavailable">{error || "The provenance check could not be loaded."}</Alert>
+      </AtlasSection>
+    );
+  }
+  const counts = integrity.checks.reduce((acc, check) => ({ ...acc, [check.status]: (acc[check.status] || 0) + 1 }), {});
+  const matched = integrity.inputs.filter((row) => row.status === "match").length;
+  const versions = Object.entries(integrity.versions || {}).filter(([, value]) => value);
+  const StatusIcon = integrity.status === "ok" ? ShieldCheck : integrity.status === "error" ? CircleX : CircleAlert;
   return (
-    <article className="ml-card">
-      <header className="ml-card__head">
-        <span className="ml-card__id">{card.id}</span>
+    <AtlasSection
+      id="integrity"
+      index="01"
+      title="Where these numbers come from"
+      lede="Every page reads one saved pipeline run. Before anything is served, the API re-checks that run: required files, score arithmetic, constraints of the planting plans, and fingerprints of the input data. A mixed or edited run is refused rather than shown."
+      meta={[`run ${formatRunTime(integrity.run_at_utc)}`, `seed ${run?.seed ?? "—"}`, `${integrity.checks.length} checks`]}
+    >
+      <div className={`integrity-banner integrity-banner--${integrity.status}`} role="status">
+        <StatusIcon size={22} aria-hidden="true" />
         <div>
-          <h3>{card.name}</h3>
-          <p className="ml-card__kind">{card.kind}</p>
+          <strong>{STATUS_TEXT[integrity.status] || integrity.status}</strong>
+          <p>
+            {counts.ok || 0} passed{counts.warning ? `, ${counts.warning} warning` : ""}{counts.error ? `, ${counts.error} failed` : ""}{counts.info ? `, ${counts.info} note` : ""}.
+            {" "}{matched} recorded input fingerprint{matched === 1 ? "" : "s"} match the files on disk.
+            {integrity.stale_inputs?.length ? ` Changed since the run: ${integrity.stale_inputs.join(", ")}.` : ""}
+          </p>
         </div>
-      </header>
-      <dl className="ml-card__facts">
-        <div><dt>Method</dt><dd>{card.method}</dd></div>
-        <div><dt>Data</dt><dd>{card.data}</dd></div>
-        <div><dt>Validation</dt><dd>{card.validation}</dd></div>
-        <div><dt>Compared with</dt><dd>{card.baseline}</dd></div>
-      </dl>
-      {metrics.length > 0 && (
-        <dl className="ml-card__metrics">
-          {metrics.map(([key, value]) => (
-            <div key={key}>
-              <dt>{metricLabel(key)}</dt>
-              <dd>{formatMetric(key, value)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <Badge tone={verdictTone(card)}>{card.status || card.verdict}</Badge>
-      {card.limitations && <p className="fine-print">Limits: {card.limitations}</p>}
-    </article>
-  );
-}
-
-/** How the priority is built: AHP weights, consistency, pairwise judgements and the robustness tests. */
-function MethodPanel({ method }) {
-  if (!method) return null;
-  const ahp = method.ahp || {};
-  const robustness = method.robustness || {};
-  const judgements = Object.entries(ahp.judgements || {});
-  return (
-    <section aria-labelledby="method-title">
-      <SectionTitle id="method-title" title="Decision engine" description={method.formula} />
-      <div className="two-col">
-        <Panel>
-          <h3 className="ml-subhead">AHP weights</h3>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label="AHP weights">
+      </div>
+      <div className="two-up">
+        <ul className="check-list">
+          {integrity.checks.map((check) => {
+            const Icon = CHECK_ICON[check.status] || Info;
+            return (
+              <li key={`${check.id}-${check.label}`} className={`check-list__item is-${check.status}`}>
+                <Icon size={16} aria-hidden="true" />
+                <div>
+                  <strong>{check.label}</strong>
+                  <span>{check.detail}</span>
+                </div>
+                <span className="sr-only">Status: {check.status}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="panel panel--plain">
+          <h3 className="ml-subhead">Input fingerprints (SHA-256)</h3>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Input data fingerprints">
             <table className="data-table data-table--compact">
-              <caption className="sr-only">Criteria, AHP weights and data sources</caption>
-              <thead><tr><th scope="col">Criterion</th><th scope="col" className="num">Weight</th><th scope="col">Data</th></tr></thead>
+              <caption className="sr-only">Input files of the run, their recorded and current fingerprints</caption>
+              <thead><tr><th scope="col">Input</th><th scope="col">Status</th><th scope="col">Fingerprint</th></tr></thead>
               <tbody>
-                {(method.criteria || []).map((criterion) => (
-                  <tr key={criterion.key}>
-                    <th scope="row">{LABELS.get(criterion.key) || criterion.label}</th>
-                    <td className="num">{formatNumber(criterion.weight * 100, 1)}%</td>
-                    <td>{criterion.data || "—"}</td>
+                {integrity.inputs.map((row) => (
+                  <tr key={row.name}>
+                    <th scope="row">{row.name.replace(/^gee\//, "GEE · ")}</th>
+                    <td>{{ match: "matches run", changed: "changed", missing: "missing", not_recorded: "not recorded by run", unknown_input: "unknown" }[row.status] || row.status}</td>
+                    <td className="num mono-hash">{(row.current_sha256 || row.recorded_sha256 || "").slice(0, 12)}…</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="fine-print">
-            Consistency ratio {formatNumber(ahp.consistency_ratio, 4)} (λmax {formatNumber(ahp.lambda_max, 3)}); judgements are consistent below 0.10. {method.scaling} {method.zone_rule}.
-          </p>
-          {ahp.source && <p className="fine-print">Judgements: {ahp.source}</p>}
-        </Panel>
-        <Panel>
-          <h3 className="ml-subhead">Pairwise judgements (Saaty 1–9)</h3>
-          <ul className="plain-list">
-            {judgements.map(([pair, value]) => (
-              <li key={pair}>{judgementLabel(pair)}: <strong>{value}</strong>{value === 1 ? " (equal)" : ` (first is ${value}× as important)`}</li>
-            ))}
-          </ul>
-        </Panel>
+          {versions.length > 0 && (
+            <p className="fine-print">Software recorded with the run: {versions.map(([name, value]) => `${name} ${value}`).join(" · ")}.</p>
+          )}
+          <p className="fine-print">Earth Engine exports marked "not recorded" were read by this run before export fingerprinting was added; their current hashes are shown for reference.</p>
+        </div>
       </div>
-      <div className="stat-grid">
-        <StatTile icon={ShieldCheck} label="Rank stability" value={formatNumber(robustness.median_spearman_vs_base, 3)} context={`Median Spearman over ${robustness.monte_carlo_runs ?? "—"} random weight draws`} />
-        <StatTile label={`Top-${robustness.top_k ?? 40} overlap`} value={formatNumber(robustness.mean_top_k_jaccard_vs_base, 2)} context="Mean Jaccard vs the official top set" />
-        <StatTile label="Robust top cells" value={String(robustness.cells_in_top_k_in_at_least_80pct_of_runs ?? "—")} context={`In the top ${robustness.top_k ?? 40} in ≥ 80% of draws`} />
-        <StatTile label="TOPSIS agreement" value={formatNumber(robustness.topsis_spearman_vs_ahp, 3)} context={`Spearman; top-${robustness.top_k ?? 40} Jaccard ${formatNumber(robustness.topsis_top_k_jaccard, 2)}`} />
-        <StatTile label="Equal-weights agreement" value={formatNumber(robustness.equal_weights_spearman_vs_ahp, 3)} context={`Spearman; top-${robustness.top_k ?? 40} Jaccard ${formatNumber(robustness.equal_weights_top_k_jaccard, 2)}`} />
-      </div>
-    </section>
+    </AtlasSection>
   );
 }
 
-export default function ModelsView({ method }) {
-  const results = useMlSummary();
-  const summary = results.summary;
+export default function ModelsView({ method, onSectionChange, onNavigate, onOpenCell, zoneNames }) {
+  const data = useModelData();
+  const air = useAirSummary();
+  const rootRef = useRef(null);
+  const summary = data.summary;
+  const details = data.details;
+  const figures = summary?.figures || [];
+  const { active, jump } = useSectionTracking(rootRef, data.status === "ready" ? air.status : null, "overview");
 
-  if (results.status === "loading") {
+  useEffect(() => { onSectionChange?.(active); }, [active, onSectionChange]);
+
+  const headline = useMemo(() => (summary?.headline || []).slice(0, 4).map((item) => ({ label: item.label, value: item.value, note: item.detail })), [summary]);
+
+  if (data.status === "loading") {
     return (
       <div className="view">
         <Skeleton className="skeleton--title" label="Loading model results" />
@@ -122,73 +123,85 @@ export default function ModelsView({ method }) {
       </div>
     );
   }
-  if (results.status === "error") {
+  if (data.status === "error") {
     return (
       <div className="view">
-        <PageHeader id="view-title" eyebrow="Models & validation" title="How the models were built and tested" />
-        <Alert tone="error" title="Model results could not be loaded">{results.error}</Alert>
+        <PageHeader id="view-title" eyebrow="Models & Validation" title="How the models were built and tested" />
+        <Alert tone="error" title="Model results could not be loaded">{Object.values(data.errors).join(" ")}</Alert>
       </div>
     );
   }
-  if (!summary?.available) {
+  if (!summary?.available && !details?.available) {
     return (
       <div className="view">
-        <PageHeader id="view-title" eyebrow="Models & validation" title="How the models were built and tested" />
-        <EmptyState title="No model results yet" icon={BrainCircuit}>{summary?.note || "Run `python -m ml run` in the backend folder."}</EmptyState>
+        <PageHeader id="view-title" eyebrow="Models & Validation" title="How the models were built and tested" />
+        <EmptyState title="No model results yet" icon={BrainCircuit}>{summary?.note || details?.note || "Run `python -m ml run` in the backend folder."}</EmptyState>
       </div>
     );
   }
 
   return (
-    <div className="view view--ml">
+    <div className="view view--ml" ref={rootRef}>
       <PageHeader
         id="view-title"
-        eyebrow="Models & validation"
-        title="How the models were built and tested"
-        description="Each model was trained offline on satellite data and compared with a simple baseline. The decision engine combines their outputs into the cell priority."
+        eyebrow="Models & Validation"
+        title="Every model, its baseline and its limits"
+        description="A data audit and eight analyses of satellite data (modules M0–M8) decide where greening is needed; four air-quality models (B1–B4) add regional context. Each model is scored against a simple baseline on data it did not train on, and every result below, including the ones that did not work, comes from a saved run."
       />
+      <div className="models-layout">
+        <SectionIndex sections={MODEL_SECTIONS} active={active} onJump={jump} route="models" />
+        <div className="models-content">
+          <AtlasSection id="overview" index="00" title="The run at a glance"
+            lede={summary?.disclaimer}
+            meta={[summary?.run?.run_at_utc ? `run ${formatRunTime(summary.run.run_at_utc)}` : null, details?.run?.seed !== undefined ? `seed ${details.run.seed}` : null, `${(details?.run?.modules || []).length} modules`]}>
+            <KeyFigures items={headline} />
+            {(summary?.model_cards || []).length > 0 && (
+              <Evidence title="Model cards" meta={`${summary.model_cards.length} cards · method, data, validation, verdict`}>
+                <div className="card-table table-scroll" tabIndex={0} role="region" aria-label="Model cards">
+                  <table className="data-table data-table--compact">
+                    <caption className="sr-only">One row per model: method, validation, baseline and verdict</caption>
+                    <thead><tr><th scope="col">Module</th><th scope="col">Method</th><th scope="col">Validation</th><th scope="col">Compared with</th><th scope="col">Verdict</th></tr></thead>
+                    <tbody>
+                      {summary.model_cards.map((card) => (
+                        <tr key={card.id}>
+                          <th scope="row"><span className="tag">{card.id}</span> {card.name}</th>
+                          <td>{card.method}</td>
+                          <td>{card.validation}</td>
+                          <td>{card.baseline}</td>
+                          <td>{card.status || card.verdict}{card.limitations ? <><br /><span className="muted">Limits: {card.limitations}</span></> : null}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Evidence>
+            )}
+          </AtlasSection>
 
-      <div className="disclaimer" role="note">
-        <ShieldCheck size={17} aria-hidden="true" />
-        <p>
-          {summary.disclaimer}
-          {summary.run?.run_at_utc && <span className="ml-run"> Last run: {new Date(summary.run.run_at_utc).toLocaleString()}.</span>}
-        </p>
+          <IntegritySection integrity={data.integrity} run={details?.run} error={data.errors.integrity} />
+          {details?.available ? (
+            <>
+              <TrendSection index="02" audit={details.audit} trends={details.trends} figures={figures} />
+              <ForecastSection index="03" forecast={details.forecast} figures={figures} onOpenCell={onOpenCell} />
+              <ClusterSection index="04" clusters={details.clusters} figures={figures} />
+              <AnomalySection index="05" anomalies={details.anomalies} figures={figures} zoneNames={zoneNames} onOpenCell={onOpenCell} />
+              <LandcoverSection index="06" landcover={details.landcover} figures={figures} />
+              <HeatSection index="07" heat={details.heat} figures={figures} />
+              <DecisionSection index="08" decision={details.decision} method={method} figures={figures} onNavigate={onNavigate} />
+            </>
+          ) : (
+            <Alert tone="warning" title="Detailed model results unavailable">{data.errors.details || details?.note}</Alert>
+          )}
+
+          <PlantingFairSection index="09" onNavigate={onNavigate} />
+          <AirModelSections air={air} figures={figures} startIndex={10} onNavigate={onNavigate} />
+
+          <AtlasSection id="figures" index="14" title="All saved figures" lede="The pipelines save a figure for each analysis. They are the report versions of the charts above; open any one at full size.">
+            <FigureEvidence figures={figures} prefixes={["0", "1", "2"]} title={`Figure gallery (${figures.length})`} />
+            <p className="source-line">Figures were saved by `python -m ml run` (M0–M8) and `python -m ml.air_models` (B1–B4) together with the JSON and CSV outputs that every number on this page is read from. {formatNumber(figures.length, 0)} files.</p>
+          </AtlasSection>
+        </div>
       </div>
-
-      <section aria-labelledby="ml-findings">
-        <SectionTitle id="ml-findings" title="Key findings" description="Each number comes from a saved, reproducible pipeline run." />
-        <div className="stat-grid ml-findings">
-          {(summary.headline || []).map((item) => (
-            <StatTile key={item.id} label={item.label} value={item.value} context={item.detail} footer={<p className="ml-source">{item.source}</p>} />
-          ))}
-        </div>
-      </section>
-
-      <MethodPanel method={method} />
-
-      <section aria-labelledby="ml-cards-title">
-        <SectionTitle id="ml-cards-title" title="Model cards" description="What each model does, how it was tested and what it was compared with." />
-        <div className="ml-card-grid">
-          {(summary.model_cards || []).map((card) => <ModelCard key={card.id} card={card} />)}
-        </div>
-      </section>
-
-      {(summary.figures || []).length > 0 && (
-        <section aria-labelledby="ml-figures-title">
-          <SectionTitle id="ml-figures-title" title="Figures" description="Saved by the pipeline for the report." />
-          <div className="ml-figures">
-            {summary.figures.map((figure) => (
-              <figure key={figure.name}>
-                <a href={mlFigureUrl(figure.name)} target="_blank" rel="noreferrer">
-                  <img src={mlFigureUrl(figure.name)} alt={figure.caption} loading="lazy" />
-                </a>
-                <figcaption>{figure.caption}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }
