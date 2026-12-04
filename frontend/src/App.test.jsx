@@ -14,6 +14,9 @@ vi.mock("./api", async () => {
     getZoneGeojson: vi.fn(),
     getPlan: vi.fn(),
     getMlSummary: vi.fn(),
+    getMlDetails: vi.fn(),
+    getMlIntegrity: vi.fn(),
+    getTrendSeries: vi.fn(),
     getAiStatus: vi.fn(),
     postAiChat: vi.fn(),
     getAiProgress: vi.fn(),
@@ -55,6 +58,9 @@ describe("App", () => {
     vi.mocked(api.getZoneGeojson).mockRejectedValue(new api.ApiError("Zone map file not found."));
     vi.mocked(api.getPlan).mockImplementation(async (trees) => ({ ...fixture.plan_500, tree_budget: trees }));
     vi.mocked(api.getMlSummary).mockResolvedValue({ available: false, note: "Run `python -m ml run` in the backend folder." });
+    vi.mocked(api.getMlDetails).mockResolvedValue({ available: false, note: "Run `python -m ml run` in the backend folder." });
+    vi.mocked(api.getMlIntegrity).mockResolvedValue({ status: "ok", servable: true, checks: [], inputs: [], versions: {} });
+    vi.mocked(api.getTrendSeries).mockResolvedValue({ available: false, note: "Monthly series not available." });
     vi.mocked(api.getEnvironmentCurrent).mockResolvedValue({ ...environment, freshness: "live", averages_24h: { ...environment.averages_24h, pm2_5: 99 } });
     vi.mocked(api.getAiStatus).mockResolvedValue({ enabled: true, key_configured: true, available: true, model: "gemini-3.5-flash-lite", provider_status: { state: "not_checked" }, limits: { max_history_messages: 12, timeout_seconds: 30 } });
     vi.mocked(api.getAiProgress).mockRejectedValue(new api.ApiError("not found", { status: 404 }));
@@ -117,7 +123,7 @@ describe("App", () => {
   it("keeps Scenario Lab results separate from the official ranking", async () => {
     window.location.hash = "#/scenario";
     renderWithProviders(<App />);
-    expect(await screen.findByRole("heading", { name: "What-if weights and planting plans" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "What-if criterion weights" })).toBeInTheDocument();
     expect(screen.getByText("Hypothetical scenario — not the official AHP ranking")).toBeInTheDocument();
     expect(await screen.findByText(/These are the official AHP weights/)).toBeInTheDocument();
     for (const label of ["Vegetation deficit", "Confirmed decline", "Built-up"]) {
@@ -139,9 +145,9 @@ describe("App", () => {
   });
 
   it("loads the chosen precomputed planting plan", async () => {
-    window.location.hash = "#/scenario";
+    window.location.hash = "#/planting";
     renderWithProviders(<App />);
-    await screen.findByRole("heading", { name: "Planting plan" });
+    await screen.findByRole("heading", { level: 1, name: /Where would .*trees do the most good/ });
     await waitFor(() => expect(api.getPlan).toHaveBeenCalledWith(200, expect.anything()));
     fireEvent.click(screen.getByRole("button", { name: "500 trees" }));
     await waitFor(() => expect(api.getPlan).toHaveBeenCalledWith(500, expect.anything()));

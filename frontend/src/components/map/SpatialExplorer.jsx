@@ -6,6 +6,7 @@ import { ErrorBoundary, PageHeader, Panel, SectionTitle } from "../common/Primit
 import { CriteriaLegend } from "../charts/CriteriaBar";
 import CampusMap from "./CampusMap";
 import LayerSwitcher from "./LayerSwitcher";
+import MapSearch from "./MapSearch";
 import { LAYER_CONFIGS } from "./layerConfig";
 import SelectionPanel from "./SelectionPanel";
 import ZoneRankingTable from "./ZoneRankingTable";
@@ -63,8 +64,9 @@ export default function SpatialExplorer({
         <div className="map-toolbar__aside">
           <p className="map-toolbar__description">
             <strong>{config.label}.</strong> {config.description}
-            {config.id === "plan" && planBudget ? ` Showing the ${planBudget}-tree plan (change it in Scenario Lab).` : ""}
+            {config.id === "plan" && planBudget ? ` Showing the ${planBudget}-tree plan (change the budget in Planning · Planting Optimizer).` : ""}
           </p>
+          <MapSearch zones={ranking} cellFeatures={cellGeojson?.features || []} onSelectZone={onSelectZone} onSelectCell={onSelectCell} />
           <label className="range-field" htmlFor={opacityId}>
             <span>Fill opacity <output>{formatNumber(opacity * 100, 0)}%</output></span>
             <input id={opacityId} type="range" min="0.3" max="1" step="0.05" value={opacity} onChange={(event) => onOpacityChange(Number(event.target.value))} />

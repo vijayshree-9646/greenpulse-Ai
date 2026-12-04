@@ -184,7 +184,9 @@ test.describe("GreenPulse AI Copilot", () => {
     expect(chats.at(-1).context.compare_zone_ids).toEqual(["Z03", "Z05"]);
 
     // 10-11. Scenario Lab: hypothetical weights are labelled and shared.
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Scenario Lab" }).click();
+    const primaryNav = page.getByRole("navigation", { name: "Primary navigation" });
+    await primaryNav.getByRole("button", { name: "Planning" }).click(); // Scenario Lab is in the Planning menu
+    await primaryNav.getByRole("link", { name: "Scenario Lab" }).click();
     await expect(panel.getByText("Scenario weights (hypothetical)")).toBeVisible();
     await ask(panel, "How does this hypothetical scenario differ from the official ranking?");
     await expect(panel.getByText(/the official AHP ranking is unchanged/)).toBeVisible();

@@ -639,6 +639,28 @@ body:has(.copilot-launcher) .main {
   margin-top: 1px;
 }
 
+.copilot-verify p {
+  margin: 0;
+}
+
+.copilot-verify__list {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
+.copilot-verify--ok {
+  border-left-color: var(--status-low);
+  background: var(--low-soft);
+}
+
+.copilot-verify--quiet {
+  padding: 0;
+  border-left: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
 .copilot-sources {
   display: flex;
   flex-direction: column;

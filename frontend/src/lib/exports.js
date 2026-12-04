@@ -1,3 +1,4 @@
+import { lowHighText } from "./air";
 import { CRITERIA, DEFAULT_TOP_K, engineWeights } from "./constants";
 import { dateStamp, downloadText, EXPORT_DISCLAIMER, safeFilename, toCsv } from "./csv";
 import { formatNumber } from "./numbers";
@@ -84,12 +85,23 @@ export function cellPriorityCsv({ cells, engine }) {
 }
 
 /** One precomputed planting plan (sites and trees). */
+/** B3 as the page shows it: the same central value (1 decimal) and range, or why it is unavailable. */
+export function planAirBenefitText(plan) {
+  const air = plan?.air_benefit;
+  if (air?.status !== "done") return `unavailable${air?.note || air?.reason ? `: ${air.note || air.reason}` : ""}`;
+  return `${formatNumber(air.removal_kg_per_year?.central, 1)} kg/yr central (range ${lowHighText(air.removal_kg_per_year, 1)}); conditional dry-deposition estimate, not a change in ambient PM2.5`;
+}
+
 export function planCsv(plan) {
   const assumptions = plan?.assumptions || {};
+  const air = plan?.air_benefit || {};
   return toCsv({
     metadata: [
       ["GreenPulse AI", "Optimised planting plan (decision support)"],
       ["Trees", plan?.tree_budget ?? ""],
+      ["Allocated trees", plan?.allocated_trees !== undefined ? `${plan.allocated_trees} of ${plan.requested_trees ?? plan.tree_budget} requested` : ""],
+      ["PM2.5 deposited (B3)", planAirBenefitText(plan)],
+      ["Run", [air.decision_run_id && `decision ${air.decision_run_id}`, air.air_run_id && `air quality ${air.air_run_id}`].filter(Boolean).join("; ") || "N/A"],
       ["Method", `Mixed-integer linear programme maximising priority-weighted cooling; >=${assumptions.min_trees_per_site ?? 10} trees per site; <=${Math.round((assumptions.max_zone_share_of_trees ?? 0.4) * 100)}% of trees per zone`],
       ["Space rule", plan?.capacity_rule || ""],
       ["Caveat", plan?.caveat || "Cooling is an association from satellite data, not a controlled experiment."],

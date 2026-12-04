@@ -13,6 +13,13 @@ function ndviDomain(series) {
   return [Math.max(-1, min), Math.min(1, max)];
 }
 
+/** Land surface temperature: whole 2 °C steps around the data (a temperature axis need not start at 0). */
+function lstDomain(series) {
+  const values = series.flatMap((item) => item.points.map((point) => point.value)).filter((value) => value !== null && Number.isFinite(value));
+  if (!values.length) return [30, 50];
+  return [Math.floor((Math.min(...values) - 0.5) / 2) * 2, Math.ceil((Math.max(...values) + 0.5) / 2) * 2];
+}
+
 /**
  * Year-based line chart. `series`: [{ key, label, color?, emphasis, points: [{year, value}] }].
  * Context series (emphasis false) render as thin grey lines behind the emphasised ones.
@@ -21,7 +28,8 @@ export default function TrendChart({ series, metric = "ndvi", height = 320, aria
   const palette = useChartPalette();
   const { reducedMotion } = usePreferences();
   const isNdvi = metric === "ndvi";
-  const unit = isNdvi ? "" : "%";
+  const isLst = metric === "lst";
+  const unit = isNdvi ? "" : isLst ? " °C" : "%";
   const digits = isNdvi ? 3 : 1;
 
   const rows = useMemo(() => {
@@ -38,8 +46,12 @@ export default function TrendChart({ series, metric = "ndvi", height = 320, aria
 
   const ordered = [...series].sort((a, b) => Number(a.emphasis) - Number(b.emphasis));
   const contextKeys = series.filter((item) => !item.emphasis).map((item) => item.key);
-  const domain = isNdvi ? ndviDomain(series) : [0, 100];
-  const ticks = isNdvi ? Array.from({ length: Math.round((domain[1] - domain[0]) / 0.05) + 1 }, (_, i) => Math.round((domain[0] + i * 0.05) * 100) / 100) : [0, 25, 50, 75, 100];
+  const domain = isNdvi ? ndviDomain(series) : isLst ? lstDomain(series) : [0, 100];
+  const ticks = isNdvi
+    ? Array.from({ length: Math.round((domain[1] - domain[0]) / 0.05) + 1 }, (_, i) => Math.round((domain[0] + i * 0.05) * 100) / 100)
+    : isLst
+      ? Array.from({ length: Math.round((domain[1] - domain[0]) / 2) + 1 }, (_, i) => domain[0] + i * 2)
+      : [0, 25, 50, 75, 100];
 
   return (
     <div className="chart-frame" style={{ height }} role="img" aria-label={ariaLabel}>
@@ -54,7 +66,7 @@ export default function TrendChart({ series, metric = "ndvi", height = 320, aria
             axisLine={false}
             width={48}
             tick={{ fill: palette.text, fontSize: 12 }}
-            tickFormatter={(value) => `${formatNumber(value, isNdvi ? 2 : 0)}${unit}`}
+            tickFormatter={(value) => `${formatNumber(value, isNdvi ? 2 : 0)}${isLst ? "°" : unit}`}
           />
           <Tooltip
             cursor={{ stroke: palette.axis, strokeWidth: 1 }}

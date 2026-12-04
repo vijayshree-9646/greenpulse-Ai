@@ -1,6 +1,6 @@
 import { Download, Map as MapIcon, Sprout, Thermometer, TreeDeciduous } from "lucide-react";
 import { downloadPlanCsv } from "../../lib/exports";
-import { gainPercent, zoneShares } from "../../lib/ml";
+import { zoneShares } from "../../lib/ml";
 import { formatNumber } from "../../lib/numbers";
 import { Alert, Panel, SectionTitle, SegmentedControl, StatTile } from "../common/Primitives";
 
@@ -13,7 +13,8 @@ export default function PlantingPanel({ budgets, budget, onBudgetChange, planSta
   const loading = planState.status === "loading";
   const metrics = plan?.metrics || {};
   const assumptions = plan?.assumptions || {};
-  const gain = gainPercent(metrics.milp_objective, metrics.greedy_priority_objective);
+  // Against greedy-by-priority under the same constraints (the API re-validates every plan).
+  const gain = plan?.fair_comparison?.milp_gain_over_greedy_priority_constrained_pct ?? null;
   const shares = zoneShares(plan?.trees_by_zone);
   const sites = plan?.sites || [];
 
@@ -38,7 +39,7 @@ export default function PlantingPanel({ budgets, budget, onBudgetChange, planSta
       />
       {planState.status === "error" && <Alert tone="error" title="Plan unavailable">{planState.error}</Alert>}
       <div className="stat-grid ml-plan-stats">
-        <StatTile icon={TreeDeciduous} label="Trees / sites" value={plan ? `${metrics.trees ?? plan.tree_budget} / ${metrics.sites ?? sites.length}` : "—"} loading={loading} />
+        <StatTile icon={TreeDeciduous} label="Trees / sites" value={plan ? `${plan.allocated_trees ?? metrics.trees ?? plan.tree_budget} / ${metrics.sites ?? sites.length}` : "—"} context={plan?.requested_trees ? `${plan.requested_trees} requested · solver ${plan.solver_status || "—"}` : undefined} loading={loading} />
         <StatTile
           icon={Thermometer}
           label="Cooling in planted cells"
@@ -53,7 +54,7 @@ export default function PlantingPanel({ budgets, budget, onBudgetChange, planSta
           context={metrics.campus_mean_cooling_ci95_low_c !== undefined ? `95% CI ${formatNumber(metrics.campus_mean_cooling_ci95_low_c, 3)} to ${formatNumber(metrics.campus_mean_cooling_ci95_high_c, 3)} °C` : "Cooling is local"}
           loading={loading}
         />
-        <StatTile icon={Sprout} label="Better than greedy" value={gain === null ? "—" : `${gain >= 0 ? "+" : ""}${formatNumber(gain, 1)}%`} context="vs planting the highest-priority cells first" loading={loading} />
+        <StatTile icon={Sprout} label="Better than greedy" value={gain === null ? "—" : `${gain >= 0 ? "+" : ""}${formatNumber(gain, 1)}%`} context="vs highest priority first, same zone cap and site rules" loading={loading} />
       </div>
       <div className="two-col">
         <Panel>

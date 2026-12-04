@@ -7,7 +7,6 @@ import { formatNumber } from "../../lib/numbers";
 import { MAX_WEIGHT, sanitizeWeight, scenarioCells, scenarioMatchesOfficial, simulateScenario, weightsToPercent } from "../../lib/scenario";
 import { Alert, EmptyState, PageHeader, Panel, SectionTitle, StatTile } from "../common/Primitives";
 import "../../styles/ml.css";
-import PlantingPanel from "./PlantingPanel";
 
 export const SCENARIO_LABEL = "Hypothetical scenario — not the official AHP ranking";
 
@@ -79,12 +78,6 @@ export default function ScenarioLab({
   method,
   weights,
   onWeightsChange,
-  planBudgets,
-  planBudget,
-  onPlanBudgetChange,
-  planState,
-  zoneNames,
-  onShowPlanOnMap,
   onOpenCell,
 }) {
   const palette = useChartPalette();
@@ -140,8 +133,8 @@ export default function ScenarioLab({
       <PageHeader
         id="view-title"
         eyebrow="Scenario Lab"
-        title="What-if weights and planting plans"
-        description="Change the four AHP criterion weights to see how sensitive the cell and zone ranking is, then choose how many trees to plant."
+        title="What-if criterion weights"
+        description="Change the four AHP criterion weights to see how sensitive the cell and zone ranking is. Tree budgets and planting sites are in the Planting Optimizer."
         actions={<button type="button" className="button button--secondary" onClick={exportCsv} disabled={!result.valid || !result.cells.length}><Download size={15} aria-hidden="true" /> Export scenario</button>}
       />
 
@@ -252,15 +245,14 @@ export default function ScenarioLab({
         </Panel>
       </div>
 
-      <PlantingPanel
-        budgets={planBudgets}
-        budget={planBudget}
-        onBudgetChange={onPlanBudgetChange}
-        planState={planState}
-        zoneNames={zoneNames}
-        onShowOnMap={onShowPlanOnMap}
-        onShowCell={onOpenCell}
-      />
+      <aside className="handoff" aria-label="Next step">
+        <div>
+          <p className="eyebrow">Planning · next step</p>
+          <h2>Turn priorities into a planting plan</h2>
+          <p>The Planting Optimizer places a tree budget on the official priorities, with a zone cap and a minimum site size, and compares the result with simpler ways of choosing sites.</p>
+        </div>
+        <a className="button button--primary" href="#/planting">Open the Planting Optimizer</a>
+      </aside>
     </div>
   );
 }

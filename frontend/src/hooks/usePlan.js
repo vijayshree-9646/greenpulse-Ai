@@ -10,12 +10,18 @@ export function usePlan(trees) {
   useEffect(() => {
     if (!trees) return undefined;
     const controller = new AbortController();
+    let current = true; // a response for a budget the user has already left is ignored, even if it resolves late
     getPlan(trees, { signal: controller.signal })
-      .then((plan) => setState({ trees, plan, error: null }))
+      .then((plan) => {
+        if (current) setState({ trees, plan, error: null });
+      })
       .catch((error) => {
-        if (!isAbortError(error)) setState({ trees, plan: null, error: error.message });
+        if (current && !isAbortError(error)) setState({ trees, plan: null, error: error.message });
       });
-    return () => controller.abort();
+    return () => {
+      current = false;
+      controller.abort();
+    };
   }, [trees]);
   const status = !trees ? "idle" : state.trees !== trees ? "loading" : state.error ? "error" : "ready";
   return { status, plan: state.plan, error: state.error };

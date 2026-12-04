@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const VIEWS = ["overview", "map", "trends", "air-quality", "compare", "scenario", "models", "insights", "report"];
+const VIEWS = ["overview", "map", "trends", "air-quality", "compare", "scenario", "planting", "models", "insights", "report"];
 
 for (const theme of ["light", "dark"]) {
   test(`no WCAG A/AA violations in ${theme} theme`, async ({ page }) => {

@@ -361,6 +361,24 @@ def test_mcp_tool_failure_returns_a_clean_error(monkeypatch):
     assert result.is_error and "secret" not in result.content[0].text
 
 
+@needs_run
+def test_copilot_context_validates_budget_and_model_section():
+    from app.ai.context import ClientContext, validate_context
+    from app.ai.tools import AnalysisSnapshot
+    from app import engine
+
+    budget = engine.plan_budgets()[0]
+    good = validate_context(ClientContext(page="planting", planting_budget=budget), AnalysisSnapshot())
+    assert good.planting_budget == budget and f"{budget} trees" in good.prompt_block()
+    bad = validate_context(ClientContext(page="planting", planting_budget=budget + 1), AnalysisSnapshot())
+    assert bad.planting_budget is None and bad.notes
+    section = validate_context(ClientContext(page="models", model_section="landcover"), AnalysisSnapshot())
+    assert section.model_section == "landcover" and "land-cover" in section.prompt_block()
+    ignored = validate_context(ClientContext(page="overview", model_section="landcover"), AnalysisSnapshot())
+    assert ignored.model_section is None
+    assert math.isfinite(sum(good.numbers()))
+
+
 # ---------------------------------------------------------------- copilot answer checks
 
 

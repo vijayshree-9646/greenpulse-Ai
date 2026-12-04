@@ -89,15 +89,37 @@
   font-weight: 500;
 }
 
-.air-section .data-table caption {
+/* Captions of tables that scroll sideways on phones: left-aligned and pinned to the visible area while the
+   table scrolls, so the title is never cut off. */
+.table-scroll > .data-table > caption {
+  position: sticky;
+  left: 0;
+  max-width: calc(100vw - 2 * var(--gutter));
   padding-bottom: var(--space-2);
-  color: var(--muted);
+  color: var(--text-2);
   font-size: var(--text-xs);
+  font-weight: 600;
   text-align: left;
 }
 
-.air-section .table-scroll + .table-scroll {
+.table-scroll + .table-scroll {
   margin-top: var(--space-3);
+}
+
+/* Give the series names room; on phones the table scrolls instead of stacking one word per line. */
+.trend-table {
+  min-width: 460px;
+}
+
+.trend-table th:first-child,
+.trend-table td:first-child {
+  min-width: 170px;
+}
+
+/* The monitor picker wraps onto a second row on phones instead of hiding a monitor off-screen. */
+.chart-toolbar .segmented {
+  flex-wrap: wrap;
+  overflow-x: visible;
 }
 
 .air-list {
@@ -125,5 +147,123 @@
 
   .air-finding {
     font-size: var(--text-sm);
+  }
+}
+
+/* ---------- Redesigned page (sections A-H share the Models & Validation layout) ---------- */
+.view--air .atlas-section {
+  gap: var(--space-5);
+}
+
+.chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.chart-toolbar .fine-print {
+  margin: 0;
+  max-width: 62ch;
+}
+
+.chart-block {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+
+.chart-block figcaption {
+  display: grid;
+  gap: 2px;
+}
+
+.chart-block figcaption strong {
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.chart-block figcaption span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* Small multiples: one unit per panel, shared x-axis, never a second y-scale. */
+.small-multiples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.small-multiples--stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.small-multiple {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.small-multiple figcaption {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* Equal station columns: one year label, then four monitors of the same width. */
+.coverage-table {
+  table-layout: fixed;
+  min-width: 420px;
+}
+
+.coverage-table th:first-child,
+.coverage-table td:first-child {
+  width: 16%;
+}
+
+.coverage-table td.is-low {
+  color: var(--status-moderate-text, var(--text));
+  font-weight: 650;
+}
+
+.table-scroll--tall {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.outcome {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.outcome--hit,
+.outcome--correct-no {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  color: var(--text);
+}
+
+.outcome--miss,
+.outcome--false-alarm {
+  border-color: color-mix(in srgb, var(--status-high) 60%, var(--border));
+  background: color-mix(in srgb, var(--status-high) 10%, transparent);
+  color: var(--text);
+}
+
+@media (max-width: 860px) {
+  .small-multiples {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

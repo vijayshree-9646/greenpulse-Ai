@@ -157,6 +157,13 @@ export default function CampusMap({
   const { resolvedTheme } = useTheme();
   const { reducedMotion, preferences } = usePreferences();
   const [resetSignal, setResetSignal] = useState(0);
+  // Basemap tiles come from openstreetmap.org; offline or blocked, the analysis layers still work.
+  const [tiles, setTiles] = useState({ errors: 0, loaded: 0 });
+  const tileHandlers = useMemo(() => ({
+    tileerror: () => setTiles((current) => ({ ...current, errors: current.errors + 1 })),
+    tileload: () => setTiles((current) => (current.loaded > 3 ? current : { ...current, loaded: current.loaded + 1 })),
+  }), []);
+  const tilesFailed = tiles.errors >= 3 && tiles.loaded === 0;
   // The app passes the layer set with the pipeline's cluster names; the static set is the fallback.
   const configs = layerConfigs || LAYER_CONFIGS;
   const config = configs[activeLayer] || configs.priority;
@@ -227,13 +234,14 @@ export default function CampusMap({
   const loading = !fallback && !data?.features?.length;
 
   return (
-    <div className="map-frame" data-tour="map">
+    <div className={`map-frame${tilesFailed ? " map-frame--no-tiles" : ""}`} data-tour="map">
       <MapContainer className="campus-map" center={CAMPUS_CENTER} zoom={16} zoomSnap={0.25} zoomDelta={0.5} zoomControl={false} scrollWheelZoom={preferences.mapScrollZoom} attributionControl>
         <ZoomControl position="topright" />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
+          eventHandlers={tileHandlers}
         />
         {!fallback && data?.features?.length > 0 && (
           <FeatureLayer
@@ -264,6 +272,9 @@ export default function CampusMap({
       <button className="map-reset" type="button" onClick={() => setResetSignal((value) => value + 1)} aria-label="Reset map view to the full campus" title="Fit to campus">
         <LocateFixed size={17} aria-hidden="true" />
       </button>
+      {tilesFailed && (
+        <p className="map-tile-note" role="status">Basemap tiles could not load (offline or blocked). Cells and zones are still drawn.</p>
+      )}
       {(fallback || loading) && (
         <div className="map-message" role="status">
           {fallback || "Loading map layer…"}

@@ -50,8 +50,12 @@ LAYER_INFO: dict[str, dict[str, str]] = {
         "description": "Mean April–June land surface temperature 2014–2025 (Landsat 8/9 thermal; 100 m native, so smoothed at 50 m).",
     },
     "trend": {
-        "label": "Real trend", "level": "cell", "source": "Mann-Kendall trend test",
+        "label": "Annual trend", "level": "cell", "source": "Mann-Kendall trend test",
         "description": "Mann-Kendall test on 8 Oct–Dec Sentinel-2 composites (2018–2025): only statistically significant trends are coloured.",
+    },
+    "monthly_trend": {
+        "label": "Monthly trend", "level": "cell", "source": "Seasonal Kendall test",
+        "description": "Seasonal Kendall test on monthly Sentinel-2 NDVI (2019–2025), p < 0.05. Months are treated as independent, so significance can be overstated.",
     },
     "cluster": {
         "label": "Clusters", "level": "cell", "source": "K-Means clustering",
@@ -102,7 +106,8 @@ PAGE_LABELS: dict[str, str] = {
     "trends": "Vegetation Trends",
     "air-quality": "Air Quality",
     "compare": "Zone Comparison",
-    "scenario": "Scenario Lab",
+    "scenario": "Planning · Scenario Lab",
+    "planting": "Planning · Planting Optimizer",
     "models": "Models & validation",
     "insights": "Insights & Methodology",
     "report": "Printable report",
