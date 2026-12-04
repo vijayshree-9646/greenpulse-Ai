@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/priority-AHP%20decision%20engine-65a30d?style=for-the-badge" alt="AHP decision engine" />
   <img src="https://img.shields.io/badge/AI%20Copilot-Google%20Gemini-1a73e8?style=for-the-badge" alt="AI Copilot: Google Gemini" />
   <img src="https://img.shields.io/badge/MCP-server-7c3aed?style=for-the-badge" alt="MCP server" />
-  <img src="https://img.shields.io/badge/tests-131%20%2B%20135%20%2B%2019%20passing-0f766e?style=for-the-badge" alt="Tests passing" />
+  <img src="https://img.shields.io/badge/tests-326%20%2B%20151%20%2B%2021%20passing-0f766e?style=for-the-badge" alt="Tests passing: 326 backend, 151 frontend, 21 end-to-end" />
 </p>
 
 <p align="center">
@@ -34,38 +34,113 @@
 
 ## 📸 Screenshots
 
-All screenshots are captured with Playwright from the running application (real backend data). `npm run test:e2e` regenerates them in `review-screenshots/e2e/`.
+Captured on **4 Dec 2026** with Playwright from the production build (`npm run build`, then `vite preview`) and the local API serving the active runs **`A-20261204T044447Z-7bb94a65f7`** (campus) and **`B-20261204T044451Z-1ed51c75cc`** (air quality): real backend data, no mocked answers, at 1440 px and 390 px in light and dark themes. Every model figure on these pages comes from those runs. The current-conditions values on the Air Quality page (section A) and the 24-hour PM2.5 tile are modelled regional estimates fetched at capture time and change hourly. The Copilot shots show its welcome state with the page context; no question was sent and no key appears. The full list is under [All 34 screenshots](#all-34-screenshots).
 
 <p align="center">
-  <img src="docs/screenshots/overview-light.png" alt="Overview: Central Zone is the highest-priority zone at 50.44, with the zone ranking, the highest-priority 50 m cells and the decision-engine status" width="100%" />
+  <img src="docs/screenshots/overview-light.png" alt="Overview: Central Zone is the highest-priority zone at 50.44, with key indicators and the zone ranking" width="100%" />
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/overview-dark.png" alt="Overview in dark mode" /><br/><sub><b>Overview · dark mode</b></sub></td>
-    <td width="50%"><img src="docs/screenshots/spatial-explorer-light.png" alt="Spatial Explorer with the 50 m cell priority layer" /><br/><sub><b>Spatial Explorer · 50 m cell priority, zone ranking</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/models-validation-light.png" alt="Models and Validation: the run at a glance and the section index" /><br/><sub><b>Models &amp; Validation · every model against its baseline</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/models-forecast.png" alt="Forecast section: model error against persistence and historical-mean baselines" /><br/><sub><b>Forecast · hindcast of 2025 vs persistence (a mixed result, shown as mixed)</b></sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/spatial-explorer-dark.png" alt="Spatial Explorer in dark mode" /><br/><sub><b>Spatial Explorer · dark mode</b></sub></td>
-    <td><img src="docs/screenshots/scenario-lab.png" alt="Scenario Lab with the four AHP weight sliders and the planting plan" /><br/><sub><b>Scenario Lab · hypothetical AHP weights and planting plan</b></sub></td>
+    <td><img src="docs/screenshots/models-landcover-dark.png" alt="Land-cover section in dark mode: the random forest is selected by training-only spatial cross-validation; the logistic-regression baseline scores highest on the test points (86.0% against 83.1%)" /><br/><sub><b>Land cover · chosen by training-only CV; the logistic baseline still scores highest (dark)</b></sub></td>
+    <td><img src="docs/screenshots/planting-optimizer.png" alt="Planting Optimizer for 200 trees: 200 of 200 trees allocated, 9 sites, solver optimal, and the plan against baselines that obey the same constraints" /><br/><sub><b>Planning · Planting Optimizer (allocated vs requested, solver, fair baselines)</b></sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/scenario-lab-dark.png" alt="Scenario Lab in dark mode" /><br/><sub><b>Scenario Lab · dark mode</b></sub></td>
-    <td><img src="docs/screenshots/vegetation-trends.png" alt="Vegetation Trends: Sentinel-2 NDVI series" /><br/><sub><b>Vegetation Trends · Sentinel-2 2018–2025</b></sub></td>
+    <td><img src="docs/screenshots/spatial-explorer-light.png" alt="Spatial Explorer with the 50 m cell priority layer and zone details" /><br/><sub><b>Spatial Explorer · 50 m cell priority, search, layers</b></sub></td>
+    <td><img src="docs/screenshots/spatial-explorer-ndvi-dark.png" alt="Spatial Explorer NDVI layer in dark mode" /><br/><sub><b>Spatial Explorer · NDVI layer (dark)</b></sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/overview-390.png" alt="Overview at 390 px width" width="49%" /> <img src="docs/screenshots/scenario-lab-390-dark.png" alt="Scenario Lab at 390 px width in dark mode" width="49%" /><br/><sub><b>Phone width (390 px) · light and dark</b></sub></td>
-    <td><img src="docs/screenshots/spatial-explorer-390.png" alt="Spatial Explorer at 390 px width" width="49%" /><br/><sub><b>Spatial Explorer · 390 px</b></sub></td>
+    <td><img src="docs/screenshots/vegetation-trends-seasonal.png" alt="Monthly NDVI and summer land surface temperature panels" /><br/><sub><b>Vegetation Trends · monthly NDVI and summer surface heat</b></sub></td>
+    <td><img src="docs/screenshots/zone-comparison.png" alt="Zone Comparison with horizontal grouped criterion bars" /><br/><sub><b>Zone Comparison · criterion scores, priority split, NDVI history</b></sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/air-quality-drivers.png" alt="Air Quality: why is the air bad? Fire share 26% of October-November PM2.5 and PM2.5 by year with and without fires" /><br/><sub><b>Air Quality · what crop fires add to October–November PM2.5 (estimate)</b></sub></td>
-    <td><img src="docs/screenshots/air-quality-fire-trend.png" alt="Air Quality: fires fell 58% since 2018-19 but observed October-November PM2.5 did not fall" /><br/><sub><b>Air Quality · fewer fires, but not cleaner air (2018–2026)</b></sub></td>
+    <td><img src="docs/screenshots/scenario-lab.png" alt="Scenario Lab with the four AHP weight sliders" /><br/><sub><b>Planning · Scenario Lab (hypothetical weights)</b></sub></td>
+    <td><img src="docs/screenshots/planting-fair-comparison.png" alt="The optimiser against greedy by priority and greedy by benefit per tree at every budget, under the same constraints" /><br/><sub><b>Planning · fair comparison across budgets</b></sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/air-quality-season-dark.png" alt="Air Quality in dark mode: Patiala daily PM2.5 in October-November 2026, observed against the model, the model without fires and CAMS" /><br/><sub><b>Air Quality · Patiala, unseen 2026 season · dark mode</b></sub></td>
-    <td><img src="docs/screenshots/air-quality-tomorrow.png" alt="Air Quality: next-day unhealthy-air warning for four CPCB monitors and its skill" width="64%" /> <img src="docs/screenshots/air-quality-390-dark.png" alt="Air Quality fire trend at 390 px width in dark mode" width="33%" /><br/><sub><b>Next-day warning · 390 px dark</b></sub></td>
+    <td><img src="docs/screenshots/air-quality.png" alt="Air Quality section A: modelled PM2.5 and PM10 near campus with freshness, and the A-H section index" /><br/><sub><b>Air Quality · A · modelled regional context, not a criterion</b></sub></td>
+    <td><img src="docs/screenshots/models-air.png" alt="Models and Validation: B1 to B4 answered as research questions, with the section index" /><br/><sub><b>Models &amp; Validation · B1–B4 as research questions</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/ai-copilot-map-dark.png" alt="AI Copilot panel open on the map with zone context" /><br/><sub><b>AI Copilot · page context (dark)</b></sub></td>
+    <td><img src="docs/screenshots/insights.png" alt="Insights with traceable findings" /><br/><sub><b>Insights · each finding lists its source fields</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/overview-390.png" alt="Overview at 390 px" width="32%" /> <img src="docs/screenshots/spatial-explorer-390.png" alt="Spatial Explorer at 390 px" width="32%" /> <img src="docs/screenshots/models-390-dark.png" alt="Models and Validation at 390 px in dark mode" width="32%" /><br/><sub><b>Phone width (390 px)</b></sub></td>
+    <td><img src="docs/screenshots/planting-390.png" alt="Planting Optimizer at 390 px" width="32%" /> <img src="docs/screenshots/scenario-lab-390-dark.png" alt="Scenario Lab at 390 px in dark mode" width="32%" /><br/><sub><b>Planning at 390 px · light and dark</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/air-quality-drivers.png" alt="Air Quality section C: fire-feature sensitivity 26% of modelled October-November PM2.5, PM2.5 by year with fire features at zero, and SHAP feature groups" /><br/><sub><b>Air Quality · C · drivers: fire-feature sensitivity (not apportionment)</b></sub></td>
+    <td><img src="docs/screenshots/air-quality-fire-trend.png" alt="Air Quality section D: fires fell 58% since 2018-19 but observed October-November PM2.5 did not fall; small multiples with one unit per panel" /><br/><sub><b>Air Quality · D · fewer fires, but not cleaner air (2018–2026)</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/air-quality-season-dark.png" alt="Air Quality section E in dark mode: Patiala daily PM2.5 in the October-November 2026 holdout, observed against the model, the model with fire features at zero and CAMS" /><br/><sub><b>Air Quality · E · Patiala, 2026 holdout · dark mode</b></sub></td>
+    <td><img src="docs/screenshots/air-quality-warning.png" alt="Air Quality section F: historical next-day exceedance evaluation with issue and target dates, outcomes by monitor and skill against persistence and CAMS" width="64%" /> <img src="docs/screenshots/air-quality-390-dark.png" alt="Air Quality fire trend at 390 px width in dark mode" width="33%" /><br/><sub><b>F · historical warning evaluation (not a forecast) · 390 px dark</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/air-quality-trees.png" alt="Air Quality section G: conditional PM2.5 deposition for the selected plan's allocated trees, low, central and high" /><br/><sub><b>Air Quality · G · trees and air for the selected plan (conditional estimate)</b></sub></td>
+    <td><img src="docs/screenshots/planting-optimizer-dark.png" alt="Planting Optimizer in dark mode: trees by zone against the 40% cap and every site of the 200-tree plan" /><br/><sub><b>Planning · trees by zone and sites (dark)</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/overview-dark.png" alt="Overview in dark mode: Central Zone (Z03) ranks first at 50.44 of 100; key indicators and the zone ranking" /><br/><sub><b>Overview · dark theme</b></sub></td>
+    <td><img src="docs/screenshots/vegetation-trends.png" alt="Vegetation Trends: Sentinel-2 mean NDVI of Central Zone 2018-2025, 0.292 to 0.288, stable" /><br/><sub><b>Vegetation Trends · Sentinel-2 NDVI per zone, baseline vs latest</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/spatial-explorer-dark.png" alt="Spatial Explorer in dark mode: 50 m cell priority layer and the Central Zone breakdown by criterion points" /><br/><sub><b>Spatial Explorer · cell priority with criterion points (dark)</b></sub></td>
+    <td><img src="docs/screenshots/scenario-lab-dark.png" alt="Scenario Lab in dark mode: the official AHP weights reproduce the official ranking (top-40 overlap 40 of 40, Spearman 1.000)" /><br/><sub><b>Planning · Scenario Lab at the official weights (dark)</b></sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/models-validation-dark.png" alt="Models and Validation in dark mode: the run of 4 Dec 2026, key results and the section index" /><br/><sub><b>Models &amp; Validation · the run at a glance (dark)</b></sub></td>
+    <td><img src="docs/screenshots/ai-copilot-compare.png" alt="AI Copilot panel on Zone Comparison with the context Comparing Z03, Z05 and starter questions" /><br/><sub><b>AI Copilot · Zone Comparison context and starter questions</b></sub></td>
   </tr>
 </table>
+
+<details>
+<summary id="all-34-screenshots"><b>All 34 screenshots</b>: file, page, viewport and theme, and what each shows</summary>
+
+| File | Page · section | Viewport · theme | What it shows |
+|---|---|---|---|
+| [`overview-light.png`](docs/screenshots/overview-light.png) | Overview | 1440 × 1000 · light | Top-priority zone (Central Zone, 50.44 / 100), key indicators, zone ranking with criterion points, decision-engine status |
+| [`overview-dark.png`](docs/screenshots/overview-dark.png) | Overview | 1440 × 1000 · dark | The same page in the dark theme |
+| [`overview-390.png`](docs/screenshots/overview-390.png) | Overview | 390 × 844 · light | Phone layout |
+| [`spatial-explorer-light.png`](docs/screenshots/spatial-explorer-light.png) | Spatial Explorer | 1440 × 1250 · light | 50 m cell priority layer, layer groups, cell search and the selected zone's criterion points |
+| [`spatial-explorer-dark.png`](docs/screenshots/spatial-explorer-dark.png) | Spatial Explorer | 1440 × 1250 · dark | The same map in the dark theme |
+| [`spatial-explorer-ndvi-dark.png`](docs/screenshots/spatial-explorer-ndvi-dark.png) | Spatial Explorer · NDVI layer | 1440 × 1250 · dark | Sentinel-2 NDVI indicator layer |
+| [`spatial-explorer-390.png`](docs/screenshots/spatial-explorer-390.png) | Spatial Explorer | 390 × 844 · light | Phone map with the grouped layer menu |
+| [`vegetation-trends.png`](docs/screenshots/vegetation-trends.png) | Vegetation Trends | 1440 × 1100 · light | Sentinel-2 NDVI 2018–2025 for a zone: baseline, latest, change and trend status |
+| [`vegetation-trends-seasonal.png`](docs/screenshots/vegetation-trends-seasonal.png) | Vegetation Trends · within the year | 1440 × 1000 · light | Monthly NDVI and April–June land surface temperature panels |
+| [`air-quality.png`](docs/screenshots/air-quality.png) | Air Quality · A | 1440 × 1100 · light | Modelled PM2.5/PM10 near campus with freshness, and the A–H section index |
+| [`air-quality-light.png`](docs/screenshots/air-quality-light.png) | Air Quality · A | 1440 × 1000 · light | The same section at a shorter viewport |
+| [`air-quality-drivers.png`](docs/screenshots/air-quality-drivers.png) | Air Quality · C (B1) | 1440 × 1150 · light | Fire-feature sensitivity of Oct–Nov PM2.5 (not source apportionment) and SHAP feature groups |
+| [`air-quality-fire-trend.png`](docs/screenshots/air-quality-fire-trend.png) | Air Quality · D (B4) | 1440 × 1150 · light | Fires and PM2.5 2018–2026 as small multiples, one unit per panel |
+| [`air-quality-season-dark.png`](docs/screenshots/air-quality-season-dark.png) | Air Quality · E | 1440 × 1150 · dark | Patiala daily PM2.5 in the Oct–Nov 2026 holdout: observed, model, model with fire features at zero, CAMS |
+| [`air-quality-warning.png`](docs/screenshots/air-quality-warning.png) | Air Quality · F (B2) | 1440 × 1150 · light | Historical next-day exceedance evaluation: 232 holdout pairs, outcomes by monitor, skill against persistence and CAMS |
+| [`air-quality-trees.png`](docs/screenshots/air-quality-trees.png) | Air Quality · G (B3) | 1440 × 1000 · light | Conditional PM2.5 deposition for the selected plan's allocated trees (low / central / high) |
+| [`air-quality-390-dark.png`](docs/screenshots/air-quality-390-dark.png) | Air Quality · D | 390 × 844 · dark | Fire trend at phone width |
+| [`zone-comparison.png`](docs/screenshots/zone-comparison.png) | Zone Comparison | 1440 × 1000 · light | Criterion scores as grouped bars, priority split and NDVI history |
+| [`scenario-lab.png`](docs/screenshots/scenario-lab.png) | Planning · Scenario Lab | 1440 × 1000 · light | The four AHP weight sliders and the hypothetical against the official ranking |
+| [`scenario-lab-dark.png`](docs/screenshots/scenario-lab-dark.png) | Planning · Scenario Lab | 1440 × 1000 · dark | At the official weights the scenario reproduces the official ranking (40 of 40, Spearman 1.000) |
+| [`scenario-lab-390-dark.png`](docs/screenshots/scenario-lab-390-dark.png) | Planning · Scenario Lab | 390 × 844 · dark | Phone layout |
+| [`planting-optimizer.png`](docs/screenshots/planting-optimizer.png) | Planning · Planting Optimizer | 1440 × 1150 · light | 200-tree plan: 200 of 200 allocated, 9 sites, solver optimal, gains against constrained baselines |
+| [`planting-optimizer-dark.png`](docs/screenshots/planting-optimizer-dark.png) | Planning · Planting Optimizer | 1440 × 1150 · dark | Trees by zone against the 40% cap, and every site of the plan |
+| [`planting-fair-comparison.png`](docs/screenshots/planting-fair-comparison.png) | Planning · Planting Optimizer · budgets | 1440 × 1000 · light | Optimiser against greedy by priority and greedy by benefit per tree at every budget, same constraints |
+| [`planting-390.png`](docs/screenshots/planting-390.png) | Planning · Planting Optimizer | 390 × 844 · light | Phone layout |
+| [`models-validation-light.png`](docs/screenshots/models-validation-light.png) | Models & Validation · 00 | 1440 × 1100 · light | The run of 4 Dec 2026 at a glance and the section index |
+| [`models-validation-dark.png`](docs/screenshots/models-validation-dark.png) | Models & Validation · 00 | 1440 × 1100 · dark | The same in the dark theme |
+| [`models-forecast.png`](docs/screenshots/models-forecast.png) | Models & Validation · 03 Forecast | 1440 × 1100 · light | 2025 hindcast against persistence and the historical mean (a mixed result) |
+| [`models-landcover-dark.png`](docs/screenshots/models-landcover-dark.png) | Models & Validation · 06 Land cover | 1440 × 1100 · dark | Random forest chosen by training-only spatial CV; the logistic baseline scores highest on the test points; both global products score lower |
+| [`models-air.png`](docs/screenshots/models-air.png) | Models & Validation · 10 B1 | 1440 × 1100 · light | B1–B4 written as research questions |
+| [`models-390-dark.png`](docs/screenshots/models-390-dark.png) | Models & Validation | 390 × 844 · dark | Phone layout |
+| [`insights.png`](docs/screenshots/insights.png) | Insights | 1440 × 1100 · light | Traceable findings, each with its source fields |
+| [`ai-copilot-map-dark.png`](docs/screenshots/ai-copilot-map-dark.png) | AI Copilot on Spatial Explorer (zone Z05) | 1440 × 1000 · dark | Welcome state with the page context |
+| [`ai-copilot-compare.png`](docs/screenshots/ai-copilot-compare.png) | AI Copilot on Zone Comparison | 1440 × 1000 · light | Context "Comparing Z03, Z05" and starter questions |
+
+The interface itself was checked separately at 320, 390, 768, 1024, 1440 and 1920 px in both themes (see [Testing](#-testing)).
+</details>
 
 ---
 
@@ -80,7 +155,7 @@ GreenPulse AI answers five practical questions for campus planners:
 | 3 | Where is the ground built-up or paved? | NDBI (built-up index) and a campus land-cover classifier |
 | 4 | **Which 50 m cells, and which zones, should be greened first, and why?** | AHP-weighted cell priority from four criteria, with robustness checks |
 | 5 | **Where should a given number of trees go?** | Planting optimiser (mixed-integer programme) using the measured cooling effect of greening |
-| 6 | Why is the air so bad in October–November, and have fewer crop fires helped? | Daily PM2.5 at 24 reference monitors (CPCB, OpenAQ) 2018–2026 with NASA FIRMS fires and ERA5 weather. Regional context only; never part of the priority |
+| 6 | Why is the air so bad in October–November, and have fewer crop fires helped? | Daily PM2.5 at reference monitors (CPCB, OpenAQ) 2018–2026 with NASA FIRMS fires and ERA5 weather: 18,564 station-days at 25 monitors assembled, 17,666 at 24 used for modelling. Regional context only; never part of the priority |
 
 The campus was outlined in Google Earth Engine and split into **5 analysis zones** and **447 mapped 50 m × 50 m cells**, of which **403 are scored** (fragments under 1,000 m² are mapped but not scored). Every priority shows its four criterion scores, the AHP weights and the weighted points.
 
@@ -96,14 +171,15 @@ The campus was outlined in Google Earth Engine and split into **5 analysis zones
 | Area | What you can do |
 |---|---|
 | **Overview** | Key indicators (area, green cover, NDVI, scored cells, top zone, highest-priority cell, 24-h PM2.5 as context), the zone ranking with stacked criterion points, the highest-priority 50 m cells with their robustness, decision-engine and data status, and quick insights. |
-| **Spatial Explorer** | Leaflet map of the 5 zones and 447 cells. Default layer: **50 m cell priority**. Decision-engine and model layers (zone priority = mean cell priority, robustness, planting plan, summer heat, real trend, clusters, anomalies) and indicator layers (NDVI, green cover, tree cover, NDVI change, built-up, NDBI, plantable potential, NDWI). Clicking a cell shows its full model profile (priority and rank, criterion points with raw values, robustness, trend, heat, cluster, anomaly, plan, TOPSIS rank); clicking a zone shows its mean priority and criteria. Zone ranking table with zone and cell CSV exports. |
-| **Vegetation Trends** | Sentinel-2 zone or 50 m cell series and a separate Landsat context series; NDVI or green cover; baseline vs latest, absolute and relative change, improving/declining/stable status with the threshold shown; CSV export. |
-| **Air Quality** | Seven sections. **Now:** modelled PM2.5/PM10 near campus (Open-Meteo / CAMS regional estimate) with 24H/48H/7D history, refresh and honest freshness. **Why is the air bad?:** the fire share of October–November PM2.5 (model estimate) and the weather share, with PM2.5 by year with and without fires. **Fewer fires, cleaner air?:** fires vs smoke 2018–2026 with trend tests. **This season:** observed, model, model without fires and CAMS for one CPCB monitor in the unseen 2026 season. **Tomorrow:** next-day unhealthy-air probability per monitor (latest day in the dataset, not a live forecast) and its skill. **Trees and air:** PM2.5 removed by campus trees and the planting plan (estimate, low–high). **How we tested it:** error against baselines, limits and data sources. Context only; it never changes the priority. |
-| **Zone Comparison** | Compare 2–3 zones on mean priority, cells in the top 40, the four criterion scores and descriptive indicators, with spreads, grouped criterion bars, criterion-point stacks, Sentinel-2 NDVI history, a deterministic interpretation and CSV export. |
-| **Scenario Lab** | Hypothetical weights: four AHP weight sliders (normalised to 100%), recomputed in the browser over the 403 scored cells — cell ranks, zone means, top-40 overlap and Spearman rank correlation against the official ranking. Labelled "hypothetical scenario" and never changes the official ranking. **Planting panel:** choose 50 / 100 / 200 / 500 / 1,000 trees and see the optimised sites, trees by zone and expected cooling; show the plan on the map or export it as CSV. |
-| **Models & validation** | How each model was built and tested: key findings, model cards (method, data, validation, baseline, metrics, verdict, limits — including negative results), the AHP weights and judgements, robustness checks and the figures. |
-| **Insights & Methodology** | Traceable insights (each lists its source fields), the rule-based Guided Insights assistant (fixed questions; out-of-scope questions such as species choice or air-quality forecasts get an explicit "Not answered"), the full method, data sources, interpretation limits, future scope, and exports. |
-| **AI Copilot** | Floating "Ask Copilot" button and chat panel (Google Gemini). Knows the current page, selected zone or cell, map layer, trend settings, compared zones and hypothetical Scenario Lab weights; answers through 17 read-only data tools; shows real tool progress, source chips, key figures and tables built from server data, flags figures it could not match to the evidence, shows which model answered, and suggests follow-ups. Stop, retry, new chat and clear chat; can be switched off in Settings. |
+| **Spatial Explorer** | Leaflet map of the 5 zones and 447 cells. Find any zone or cell by ID or name; if the OpenStreetMap basemap cannot load, the cell and zone layers stay usable and a notice says so. On phones the layer chips become one grouped menu so the map stays near the top. Default layer: **50 m cell priority**. Decision-engine and model layers (zone priority = mean cell priority, robustness, planting plan, summer heat, annual trend, monthly trend, clusters, anomalies) and indicator layers (NDVI, green cover, tree cover, NDVI change, built-up, NDBI, plantable potential, NDWI). Clicking a cell shows its full model profile (priority and rank, criterion points with raw values, robustness, trend, heat, cluster, anomaly, plan, TOPSIS rank); clicking a zone shows its mean priority and criteria. Zone ranking table with zone and cell CSV exports. |
+| **Vegetation Trends** | Sentinel-2 zone or 50 m cell series (October–December composites) and a separate Landsat context series; NDVI or green cover; baseline vs latest, absolute and relative change, improving/declining/stable status with the threshold shown; CSV export. **Within the year:** monthly Sentinel-2 NDVI 2019–2025 with its seasonal-Kendall result and a typical-year profile, and April–June Landsat land surface temperature since 2014, for the campus, a zone or a cell. |
+| **Air Quality** | Eight lettered sections with a sticky index. **A · Current conditions:** modelled PM2.5/PM10 near campus (Open-Meteo / CAMS regional estimate) with 24H/48H/7D history, refresh and honest freshness. **B · Monitoring network:** the monitors used for modelling, their source and coverage. **C · Drivers (B1):** holdout error against the station-month average, ridge and CAMS; the fire-feature sensitivity of October–November PM2.5 (a model sensitivity, not source apportionment) and SHAP feature groups. **D · Burning-season research (B4):** fires and PM2.5 2018–2026 as small multiples (one unit per panel, no second axis), station-local or unique regional fire counts, trend tests and a fixed-window table. **E · Station evaluation:** observed, model, model with fire features at zero and CAMS for one CPCB monitor in the October–November 2026 holdout. **F · Historical warning (B2):** next-day exceedance probabilities with explicit issue and target dates; hits, misses, false alarms and correct negatives; precision, recall, false-alarm ratio, F1, ROC-AUC and Brier against persistence, climatology and CAMS. A historical evaluation, not a live forecast. **G · Trees and air (B3):** conditional PM2.5 deposition for the selected plan's allocated trees (low / central / high), sharing the tree budget with the Planting Optimizer. **H · Validation:** the Part B integrity status, error tables, limits and data sources. Context only; it never changes the priority. |
+| **Zone Comparison** | Compare 2–3 zones on mean priority, cells in the top 40, the four criterion scores and descriptive indicators (each labelled with its source), with spreads, zero-based horizontal grouped criterion bars with a table view, criterion-point stacks, Sentinel-2 NDVI history, a deterministic interpretation and CSV export. |
+| **Planning · Scenario Lab** | Hypothetical weights: four AHP weight sliders (normalised to 100%), recomputed in the browser over the 403 scored cells — cell ranks, zone means, top-40 overlap and Spearman rank correlation against the official ranking. Labelled "hypothetical scenario" and never changes the official ranking. |
+| **Planning · Planting Optimizer** | Choose 50 / 100 / 200 / 500 / 1,000 trees and see the precomputed MILP plan: allocated against requested trees, solver and status, sites, modelled change in summer surface temperature, trees by zone against the 40% zone cap and every site. The plan is compared with baselines that obey the same constraints (greedy by priority, greedy by benefit per tree, random sites), each re-checked by an independent feasibility validator; the run's original unconstrained greedy is shown only as a labelled reference, because its plans break the zone cap. A trees-and-air panel gives the plan's conditional PM2.5 deposition (B3). Show the plan on the map or export it as CSV. |
+| **Models & Validation** | The flagship page. A sticky section index (overview, provenance, trends, forecast, clusters, anomalies, land cover, heat, decision engine, planting optimiser, B1 drivers, B4 fire trend, B2 historical warning, B3 trees, figures). Each section states its question, key figures, horizontal bar charts against baselines with units, sources and a table view, a verdict written from the data (including negative and mixed results), caveats and the saved figures. **Provenance** shows the integrity checks the API runs on the saved run and the SHA-256 fingerprints of its inputs. |
+| **Insights** | Traceable insights (each lists its source fields), the rule-based Guided Insights assistant (fixed questions; out-of-scope questions such as species choice or air-quality forecasts get an explicit "Not answered"), the full method, data sources, interpretation limits, future scope, and exports. |
+| **AI Copilot** | Floating "Ask Copilot" button and chat panel (Google Gemini). Knows the current page, selected zone or cell, map layer, trend settings, compared zones, hypothetical Scenario Lab weights, the planting budget (Planting Optimizer and Air Quality), the open section on Models & Validation and Air Quality, the selected monitor and chart range, and which saved runs are active; answers through 17 read-only data tools; shows real tool progress, source chips, key figures and tables built from server data, flags figures it could not match to the evidence, shows which model answered, and suggests follow-ups. Stop, retry, new chat and clear chat; can be switched off in Settings. |
 | **MCP server** | The same 17 read-only tools exposed over the Model Context Protocol (stdio), for Claude Desktop, Claude Code, MCP Inspector or any MCP-compatible agent. |
 | **Exports & report** | Zone ranking, cell priority and planting-plan CSVs (with method, AHP weights and consistency ratio), comparison/trend/scenario CSVs, an analysis snapshot JSON, and a print-friendly report page. CSVs carry source, unit and date metadata and are protected against spreadsheet formula injection. |
 | **Theme & settings** | Light / Dark / System theme with a one-click header switch, applied before first paint and persisted locally; reduced-motion, background-refresh, map scroll-zoom and AI Copilot preferences; reset. |
@@ -115,7 +191,7 @@ The campus was outlined in Google Earth Engine and split into **5 analysis zones
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, Vite 6, plain CSS with design tokens, Inter (self-hosted via `@fontsource-variable/inter`) |
+| Frontend | React 18, Vite 6, plain CSS with design tokens (a "field atlas" design: warm paper and forest ink, hairline rules, numbered sections), self-hosted variable fonts: Inter (text), Fraunces (display), JetBrains Mono (figures) |
 | Maps | Leaflet, React Leaflet (OpenStreetMap tiles; darkened with a CSS filter in dark mode) |
 | Charts | Recharts |
 | Motion & icons | CSS transitions and keyframes (switched off under reduced motion), Lucide |
@@ -155,18 +231,19 @@ flowchart LR
 
     subgraph BE["⚙️ FastAPI backend"]
         DL["data_loader.py<br/>load and sanitise CSVs"]
-        ENG["engine.py<br/>reads the decision engine"]
+        INTG["integrity.py<br/>checks the saved run"]
+        ENG["engine.py · ml_details.py · planting_eval.py<br/>reads the saved run, re-checks the plans"]
         SP["spatial.py<br/>cells → GeoJSON"]
         EA["external_apis.py<br/>PM fetch, validation, cache"]
         API["main.py<br/>REST endpoints"]
-        AIR["air.py<br/>reads the air-quality models"]
+        AIR["air.py · air_integrity.py<br/>reads and checks the air-quality models"]
         TOOLS["ai/tools.py<br/>17 read-only tools"]
         AGENT["ai/agent.py<br/>Gemini function calling"]
         MCPS["mcp_server.py<br/>MCP (stdio)"]
     end
 
     subgraph FE["🖥️ React + Vite frontend"]
-        UI["Overview · Spatial Explorer · Trends · Air Quality ·<br/>Comparison · Scenario Lab · Models · Insights"]
+        UI["Overview · Spatial Explorer · Trends · Air Quality · Comparison ·<br/>Planning (Scenario Lab, Planting Optimizer) · Models &amp; Validation · Insights"]
         COP["AI Copilot panel"]
         GEO[("public/thapar_zones.geojson")]
     end
@@ -175,7 +252,7 @@ flowchart LR
 
     S2 & LS & LC & GRID --> CSV --> MODELS --> DEC --> OUT
     CSV --> DL --> SP
-    OUT --> ENG
+    OUT --> INTG --> ENG
     OUT --> AIR
     OM <--> EA
     ENG & SP & EA & AIR --> API -- JSON --> UI
@@ -185,6 +262,47 @@ flowchart LR
     EXT <-- "JSON-RPC over stdio" --> MCPS --> TOOLS
     GEO --> UI
 ```
+
+### Saved model run: provenance and integrity
+
+The API never trains a model. Before it serves the saved run, `app/integrity.py` checks it, and a mixed or edited run is refused rather than shown:
+
+```mermaid
+flowchart TB
+    RAW["backend/data/raw<br/>Earth Engine CSV exports"] --> RUN["python -m ml run<br/>M0 audit … M8 decision engine"]
+    CFG["ml/decision_config.json<br/>AHP judgements (team draft)"] --> RUN
+    RUN --> ART[("backend/data/ml<br/>tables · summaries · figures<br/>run_manifest.json (SHA-256 of every output, run ID)")]
+    ART --> INT{"integrity.report()<br/>18 checks incl. the manifest"}
+    INT -- "ok / warning / info" --> SERVE["engine.py · ml_results.py<br/>ml_details.py · trends_series.py"]
+    INT -- "error: mixed or edited run" --> REFUSE["HTTP 503 with the reason<br/>(no ranking is shown)"]
+    SERVE --> API["/api/priority · /api/plan · /api/ml/* · /api/trends/*"]
+    INT --> HEALTH["/health → ml_integrity · /api/ml/integrity"]
+    API --> UI["Models &amp; Validation · Planting Optimizer · map layers · Copilot tools"]
+```
+
+The checks: cell IDs are unique; scores are finite and within 0–100; each priority equals the saved AHP weights × criterion scores; the AHP consistency ratio is below 0.10; each zone priority equals the area-weighted mean of its cells; the scored cells are exactly the cells the audit included; every per-cell table joins one row per scored cell; plans respect the budget, site space, minimum site size and zone cap; and the recorded SHA-256 of each input still matches the file on disk.
+
+**Run identity.** Each pipeline run writes a manifest: `run_manifest.json` (Part A) and `air_run_manifest.json` (Part B). It holds the SHA-256 of every output and figure, the fingerprint of the pipeline code (`backend/ml/*.py`), the input hashes and library versions, and a run ID of the form `A-<UTC time>-<hash>`. Text files are hashed with LF line endings, so a Git checkout with CRLF conversion hashes the same. The API refuses a run whose outputs differ from its manifest (edited by hand or mixed with another run), reports both run IDs on `/health`, and withholds B3 when the Part B run was built from a different Part A run, while B1, B2 and B4 stay available.
+
+**Active run** (since 4 Dec 2026): Part A `A-20261204T044447Z-7bb94a65f7`, Part B `B-20261204T044451Z-1ed51c75cc`. It replaced the 3 Dec 2026 run after 30 acceptance checks. The ranking, priorities, plans and maps are unchanged. The corrected results are the B2 split, the land-cover selection, the forecast spatial holdout and one B1 baseline. The comparison and the evidence are in [`docs/RUN_ACTIVATION_2026-12-04.md`](docs/RUN_ACTIVATION_2026-12-04.md). Every final metric, dataset count and test result of this run is collected in [`docs/CAPSTONE_RESULTS_SUMMARY.md`](docs/CAPSTONE_RESULTS_SUMMARY.md), and the release record is [`docs/FINAL_CAPSTONE_INTEGRATION_REPORT.md`](docs/FINAL_CAPSTONE_INTEGRATION_REPORT.md).
+
+### Navigation
+
+```mermaid
+flowchart LR
+    NAV["Primary navigation<br/>(two levels)"] --> OV["Overview<br/>#/overview"]
+    NAV --> MAP["Spatial Explorer<br/>#/map"]
+    NAV --> TR["Vegetation Trends<br/>#/trends"]
+    NAV --> AQ["Air Quality<br/>#/air-quality"]
+    NAV --> CMP["Zone Comparison<br/>#/compare"]
+    NAV --> PLAN["Planning ▾"]
+    PLAN --> SL["Scenario Lab<br/>#/scenario"]
+    PLAN --> PO["Planting Optimizer<br/>#/planting"]
+    NAV --> MV["Models &amp; Validation<br/>#/models"]
+    NAV --> INS["Insights<br/>#/insights"]
+```
+
+Below 1024 px the primary navigation moves into a drawer; the Planning sub-navigation stays visible on its two pages.
 
 ### Air-quality refresh
 
@@ -224,7 +342,7 @@ The frontend shares one in-flight refresh between callers, ignores responses old
 ```text
 GreenPulse-AI/
 ├── backend/
-│   ├── app/                 # main, config, data_loader, engine, ml_results, spatial, external_apis, schemas
+│   ├── app/                 # main, config, data_loader, engine, integrity, ml_results, ml_details, trends_series, spatial, external_apis, schemas
 │   │   ├── ai/              # Copilot: settings, provider, tools, context, prompts, agent, verify, runs, routes
 │   │   └── mcp_server.py    # MCP server over the same tool registry
 │   ├── mcp_server.py        # MCP launcher usable from any working directory
@@ -233,7 +351,7 @@ GreenPulse-AI/
 │   ├── data/raw/            # Earth Engine and OpenAQ CSV exports (committed)
 │   ├── data/ml/             # saved model outputs and figures read by the API (committed)
 │   ├── data/processed/      # Runtime outputs and cache (git-ignored)
-│   ├── tests/               # pytest suite (no live network or Gemini calls)
+│   ├── tests/               # pytest suite incl. scientific regression tests (no live network or Gemini calls)
 │   ├── requirements.txt
 │   └── requirements-dev.txt
 ├── frontend/
@@ -244,8 +362,8 @@ GreenPulse-AI/
 │   │   ├── context/         # theme, preferences and the Copilot conversation
 │   │   ├── hooks/           # data loading/refresh, hash routing, focus trap
 │   │   ├── lib/             # formatting, priority and scenario maths, insights, assistant, Copilot context, safe Markdown, CSV
-│   │   ├── components/      # views, the Copilot launcher/panel and shared UI
-│   │   └── styles/          # tokens.css (design tokens), app.css, copilot.css
+│   │   ├── components/      # views (models/, planning/, map/, trends/ …), charts, the Copilot and shared UI
+│   │   └── styles/          # tokens.css (design tokens), app.css, atlas.css (design language), ml.css, copilot.css
 │   ├── e2e/                 # Playwright workflow, Copilot and accessibility tests
 │   └── package.json
 ├── gee/                     # Earth Engine export scripts
@@ -386,6 +504,13 @@ With Claude Code you can also run `claude mcp add greenpulse-ai -- <python> <pat
 - **Node.js 20+** and npm (tested with Node 24.3).
 - Optional: a **Google Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey) for the AI Copilot.
 
+### 0. Get the code
+
+```powershell
+git clone https://github.com/vijayshree-9646/greenpulse-Ai.git
+cd greenpulse-Ai
+```
+
 ### 1. Backend (terminal 1)
 
 ```powershell
@@ -446,7 +571,7 @@ See [`backend/.env.example`](backend/.env.example) for a commented template with
 
 ### Deep links
 
-Views use hash routes, so browser back/forward works: `#/overview`, `#/map`, `#/trends`, `#/air-quality`, `#/compare`, `#/scenario`, `#/models`, `#/insights`, `#/report`. The map keeps its state in the URL, e.g. `#/map?layer=priority&zone=Z03`. The older `#/ml` route opens Models & validation, and `?layer=ndvi` still opens the map on that layer.
+Views use hash routes, so browser back/forward works: `#/overview`, `#/map`, `#/trends`, `#/air-quality`, `#/compare`, `#/scenario`, `#/planting`, `#/models`, `#/insights`, `#/report`. The map keeps its state in the URL, e.g. `#/map?layer=priority&zone=Z03`. Older links still work: `#/ml` opens Models & Validation, `#/planning` opens Scenario Lab, `#/optimizer` opens the Planting Optimizer, and `?layer=ndvi` opens the map on that layer.
 
 ---
 
@@ -456,13 +581,13 @@ An early rule-based prototype score was replaced by the AHP-weighted ML engine (
 
 **Unit.** 403 scored 50 m cells (447 mapped; fragments under 1,000 m² are not scored).
 
-**Criteria** — each robust-scaled to 0–100 across the scored cells (5th–95th percentile, clipped); higher means greening is more needed:
+**Criteria** — each robust-scaled to 0–100 across the scored cells (2nd–98th percentile, clipped); higher means greening is more needed:
 
 | Criterion | Measured as | AHP weight |
 |---|---|:-:|
 | Summer heat | Mean April–June land surface temperature 2014–2025 (Landsat) | **0.3509** |
 | Vegetation deficit | 1 − mean Sentinel-2 NDVI 2018–2025 | **0.3509** |
-| Confirmed decline | NDVI loss rate, counted only where the monthly seasonal-Kendall test is significant and the annual Sen slope is also negative (152 cells) | **0.1891** |
+| Confirmed decline | NDVI loss rate, counted only where the monthly seasonal-Kendall test is significant and the annual Sen slope is also negative (152 cells; the count leans on the campus-wide low of 2024: with 2019–2023 alone, 45 cells decline) | **0.1891** |
 | Built-up | Normalised Difference Built-up Index (NDBI) 2025 | **0.1091** |
 
 ```text
@@ -470,12 +595,32 @@ Cell priority = 0.3509·Heat + 0.3509·VegetationDeficit + 0.1891·ConfirmedDecl
 Zone priority = area-weighted mean of the priorities of its 50 m cells
 ```
 
-- **Weights** come from pairwise AHP judgements (`backend/ml/decision_config.json`); consistency ratio **0.0038** (acceptable below 0.10).
+```mermaid
+flowchart LR
+    LST["Landsat LST<br/>Apr–Jun 2014–2025"] --> H["Summer heat<br/>0–100"]
+    NDVI["Sentinel-2 NDVI<br/>Oct–Dec 2018–2025"] --> V["Vegetation deficit<br/>0–100"]
+    MON["Monthly seasonal Kendall<br/>+ annual Sen slope"] --> D["Confirmed decline<br/>0–100"]
+    NDBI["NDBI 2025"] --> B["Built-up<br/>0–100"]
+    H & V & D & B --> AHP["AHP weights<br/>CR 0.0038"]
+    AHP --> CP["Cell priority<br/>403 scored cells"]
+    CP --> ZP["Zone priority<br/>area-weighted mean"]
+    CP --> ROB["Robustness<br/>2,000 Dirichlet draws · TOPSIS"]
+    CP --> MILP["Planting MILP<br/>50 – 1,000 trees"]
+    PM["Modelled PM2.5 / PM10"] -. "context only, never a criterion" .-> ZP
+```
+
+- **Weights** come from pairwise AHP judgements (`backend/ml/decision_config.json`); consistency ratio **0.0038** (acceptable below 0.10). The judgements are a **team draft** awaiting mentor review ([`docs/2026-11-29-ahp-judgement-form.md`](docs/2026-11-29-ahp-judgement-form.md)); the frontend never hard-codes weights, it reads them from the saved run.
 - **Robustness:** 2,000 Monte Carlo weight draws (Dirichlet around the AHP weights) give a median Spearman rank correlation of **0.991** with the base ranking and a mean top-40 Jaccard overlap of 0.75; **27 cells** stay in the top 40 in at least 80% of draws. Each cell carries its top-40 probability and 5th–95th percentile rank.
 - **Cross-checks:** TOPSIS with the same weights correlates 0.977 with the AHP ranking; equal weights correlate 0.971.
 - **Zone ranking:** Central (Z03) 50.44 · South-West (Z05) 45.05 · North-East (Z02) 44.20 · South-East (Z04) 40.73 · North-West (Z01) 39.43.
-- **Planting plan:** a mixed-integer programme (SciPy / HiGHS) chooses how many trees go in which cells to maximise priority-weighted cooling, with at least 10 trees per site, space per cell from the land-cover classifier, and no zone above 40% of the trees. Plans are precomputed for 50, 100, 200 (default), 500 and 1,000 trees. Expected cooling uses the campus panel estimate (−0.37 °C per +0.1 NDVI, 95% CI 0.27–0.47). The 200-tree plan: 9 sites, −0.35 °C on average in planted cells, +5.3% benefit over planting the highest-priority cells first.
-- **Supporting models:** see the table below. Each campus model has a model card on the Models & validation page; full results are in [`docs/2026-11-27-ml-phase2-results.md`](docs/2026-11-27-ml-phase2-results.md).
+- **Planting plan:** a mixed-integer programme (SciPy / HiGHS) chooses how many trees go in which cells to maximise priority-weighted cooling, with at least 10 trees per site, space per cell from the land-cover classifier, and no zone above 40% of the trees. Plans are precomputed for 50, 100, 200 (default), 500 and 1,000 trees. Expected cooling uses the campus panel estimate (−0.37 °C per +0.1 NDVI, 95% CI 0.27–0.47). The 200-tree plan: 9 sites, −0.35 °C modelled change in summer surface temperature on average in planted cells. **Fair comparison:** against greedy by priority under the same constraints the optimiser scores +10.5%, +8.9%, +8.7%, +4.5% and +3.7% at 50, 100, 200, 500 and 1,000 trees (at 100 trees that greedy can place only 93); greedy by benefit per tree finds the same plan at 200 and 1,000 trees and is 10.5%, 14.6% and 7.8% lower at 50, 100 and 500; random site orders are far lower (the optimiser is +156% above their mean at 200 trees). The API re-validates every saved plan independently: all are feasible, allocate every requested tree and never score below a feasible heuristic. The run's original comparison (greedy ahead by 4.3% and 5.6% at 50 and 100 trees, +5.3% for the optimiser at 200) used a greedy baseline that ignored the 40% zone cap, so its plans were infeasible; it is kept only as a labelled reference. Plans are modelled estimates for ground review, not approved planting sites.
+- **Supporting models:** trend tests (Mann-Kendall, seasonal Kendall, Sen's slope), K-Means clusters, Isolation-Forest anomalies, next-season NDVI forecast (a reported negative result on the relative target), land-cover classifier, heat-island model. Each has a model card and its own section on the Models & Validation page; full results are in [`docs/2026-11-27-ml-phase2-results.md`](docs/2026-11-27-ml-phase2-results.md).
+- **Key validation results** (all on the Models & Validation page, from the active run of 4 Dec 2026):
+  - *Trends:* 30 cells show a significant annual Sentinel-2 decline (Mann-Kendall, p < 0.05) but none survives false-discovery-rate correction, against about 20 significant results (either direction) expected by chance among 403 cells. Monthly data (seasonal Kendall) flags 154 declines, 45 if 2024 is left out.
+  - *Forecast:* hindcasts of 2025, not forecasts of 2026. For the NDVI level, 3 of 4 models beat persistence with 95% confidence (random forest: 9% lower error). For campus-relative NDVI (cell minus campus mean, not a year-on-year change) every model is worse than persistence, and on the 2024 selection year the historical-mean baseline beat every model. On unseen 150 m map blocks, with the model family and configuration re-selected inside every fold from the training blocks only, the absolute model is **not** significantly better than persistence (MAE 0.0491 vs 0.0527, difference −0.0036, 95% CI −0.0075 to +0.0004), and for campus-relative NDVI persistence is significantly better (0.0515 vs 0.0449).
+  - *Land cover:* the model is chosen by spatial cross-validation on the training samples only: random forest (mean macro-F1 0.786, against 0.762 gradient boosting, 0.761 XGBoost, 0.732 logistic regression). On the 243 test points the logistic-regression baseline scores highest (6-class accuracy 86.0%, macro-F1 0.806) against 83.1% and 0.741 for the selected random forest; those points were inspected in earlier runs, so they are a re-used holdout and the choice does not use them. All local models beat Dynamic World (65.0%) and ESA WorldCover (70.4%) on the same points. The cell map uses the Earth Engine random forest, so the choice changes no map.
+  - *Heat:* land surface temperature, not air temperature. Within campus cells across 12 summers, +0.1 NDVI goes with −0.37 °C (95% CI −0.47 to −0.27); an association, not proof that planting cools.
+  - *Anomalies:* an Isolation-Forest review shortlist, not confirmed damage.
 - **Scenario Lab** re-weights the same four criteria in the browser; results are labelled hypothetical and never change the official ranking.
 - **Air quality** (Open-Meteo / CAMS now-values and the air-quality models B1–B4) is regional context and is **not** a criterion: monitors and a regional model cannot tell 50 m cells apart.
 - **Missing inputs** are never scored as zero: unscored cells show "Not scored".
@@ -489,16 +634,16 @@ The models are trained and tested offline by `python -m ml run` (campus models) 
 | M1 | Vegetation trend | Mann-Kendall + Sen's slope (annual), seasonal Kendall (monthly, 84 months per cell) | `ml/trends.py` | `cell_trends.csv`, `cell_monthly_trends.csv` | 30 significant annual declines where ~10 are expected by chance; 152 cells with a confirmed monthly decline; Sentinel-2 vs Landsat slopes agree (r = 0.84) | "Confirmed decline" criterion, "Real trend" layer |
 | M2 | Data-driven zones | K-Means (2 clusters), checked with GMM | `ml/clustering.py` | `cell_clusters.csv` | Clusters split cells by trajectory, not greenness; stable (ARI 0.96), near-zero match with the 5 drawn zones (ARI 0.03) | "Clusters" layer, cell profile |
 | M3 | Unusual cells | Isolation Forest | `ml/anomalies.py` | `cell_anomalies.csv` | 21 cells flagged; top-20 shortlist stable across seeds (Jaccard 0.93) | "Anomalies" layer, cell profile |
-| M4 | Next-season NDVI | Random Forest, gradient boosting, XGBoost (Colab) vs persistence | `ml/forecast.py` | `forecast_predictions_2025.csv` | Absolute NDVI: 9% better than persistence, also on unseen blocks. Relative NDVI: no model beats persistence (reported negative result) | Model card |
-| M5 | Land cover (10 m) | Random Forest / gradient boosting on seasonal, radar and texture features, spatial-block CV | `ml/gee_models.py`, `gee/01_landcover_classifier.js` | `cells_landcover_classifier.csv` | 0.79–0.80 accuracy in cross-validation; 19–20 points better than Dynamic World and 13–15 better than ESA WorldCover on the same test points | Plantable space per cell in the planting plan |
+| M4 | Next-season NDVI (hindcast of 2025) | Random Forest, gradient boosting, XGBoost (Colab) vs persistence | `ml/forecast.py` | `forecast_predictions_2025.csv` | Absolute NDVI: 9% better than persistence. Campus-relative NDVI: no model beats persistence (reported negative result) | Model card |
+| M5 | Land cover (10 m) | Random Forest / gradient boosting / XGBoost vs logistic regression on seasonal, radar and texture features; chosen by spatial-block CV on the training samples only | `ml/gee_models.py`, `gee/01_landcover_classifier.js` | `cells_landcover_classifier.csv` | Random forest selected (train-CV macro-F1 0.786); 0.79–0.81 accuracy in cross-validation; 18–21 points better than Dynamic World and 13–16 better than ESA WorldCover on the same test points (6-class accuracy); logistic regression scores highest on the re-used test points (reported) | Plantable space per cell in the planting plan |
 | M6 | Heat island | City LST model (spatial-block CV, SHAP) and campus panel with cell and year fixed effects | `ml/gee_models.py`, `gee/02_lst_heat_cells.js` | `cells_heat.csv`, `heat_summary.json` | +0.1 NDVI ≈ −0.37 °C summer surface temperature (95% CI 0.27–0.47) | "Summer heat" criterion, cooling in the planting plan |
-| M8 | Decision engine | AHP weights, Monte Carlo robustness, TOPSIS cross-check, MILP planting optimiser (SciPy / HiGHS) | `ml/decision.py` | `cell_priority.csv`, `planting_*.csv`, `decision_summary.json` | Consistency ratio 0.0038; median rank correlation 0.991 over 2,000 weight draws; 200-tree plan +5.3% over greedy | The priority on every page, Scenario Lab, planting plan |
-| B1 | What drives daily PM2.5 | Gradient boosting on fires, weather and calendar vs station-month average, linear model (ridge) and CAMS; leave one whole year out, plus a strict forward test on the unseen October–November 2026 season | `ml/air_models.py` (data: `ml/air_data.py`, `gee/04_firms_fires_punjab.js`) | `air_summary.json`, `air_pm25_holdout_2026.csv`, `air_burn_season_by_year.csv` | 17,666 station-days at 24 monitors. Mean error 16.6 µg/m³ (R² 0.38) vs 19.6 for the station-month average, 19.2 ridge, 28.3 CAMS; Oct–Nov 21.7 vs 26.6; unseen 2026 season 18.8 (R² 0.48) vs 22.9. Beats the average in 8 of 9 burning seasons. Fires add an estimated 26% of Oct–Nov PM2.5 (16.8 µg/m³; Patiala 20.7; smoky days 28.4); SHAP: weather 36%, season 29%, fires 21% | Air Quality page ("Why is the air bad?", "This season", "How we tested it"), Copilot |
-| B2 | Next-day unhealthy-air warning (PM2.5 > 60 µg/m³) | Gradient-boosting classifier vs "same as today" and CAMS next-day value | `ml/air_models.py` | `air_warning_holdout_2026.csv`, `air_summary.json` | AUC 0.93; F1 0.78 vs 0.77 for "same as today" and 0.56 for CAMS (CAMS false-alarm ratio 0.48). Unseen 2026 season: hit rate 0.90, F1 0.88 vs 0.89 "same as today" and 0.73 CAMS | Air Quality page ("Tomorrow"), Copilot |
-| B3 | PM2.5 removed by trees | Dry-deposition estimate (velocity × concentration × leaf area, minus resuspension), low / central / high | `ml/air_models.py` | `air_summary.json` | Estimate: the 34 ha of campus canopy remove about 942 kg of PM2.5 a year (212–5,889 kg); the 200-tree plan adds about 13.9 kg a year (3.1–86.6 kg). Greening is mainly a cooling measure with an air-quality co-benefit | Air Quality page ("Trees and air"), Copilot |
-| B4 | Fewer crop fires, cleaner air? | Mann-Kendall + Sen's slope on yearly Oct–Nov means at the 4 CPCB monitors; fire contribution from the B1 leave-one-year-out models | `ml/air_models.py` | `air_burn_season_by_year.csv`, `air_summary.json` | 2018–19 to 2025–26: fires within 200 km −58% (p = 0.048), PM2.5 from fires −26% (estimate), observed PM2.5 +1.8% (p = 0.92), other PM2.5 +14%. Fewer crop fires have not meant cleaner October–November air | Air Quality page ("Fewer fires, cleaner air?"), Copilot |
+| M8 | Decision engine | AHP weights, Monte Carlo robustness, TOPSIS cross-check, MILP planting optimiser (SciPy / HiGHS) | `ml/decision.py` | `cell_priority.csv`, `planting_*.csv`, `decision_summary.json` | Consistency ratio 0.0038; median rank correlation 0.991 over 2,000 weight draws; 200-tree plan +8.7% over greedy by priority under the same constraints (every plan feasible) | The priority on every page, Scenario Lab, planting plan |
+| B1 | What drives daily PM2.5 | Gradient boosting on fires, weather and calendar vs station-month average, linear model (ridge) and CAMS; leave one whole year out, plus a strict forward test on the unseen October–November 2026 season | `ml/air_models.py` (data: `ml/air_data.py`, `gee/04_firms_fires_punjab.js`) | `air_summary.json`, `air_pm25_holdout_2026.csv`, `air_burn_season_by_year.csv` | 17,666 station-days at 24 monitors (from 18,564 assembled at 25). Mean error 16.6 µg/m³ (R² 0.38) vs 19.6 for the station-month average, 19.2 ridge, 28.3 CAMS; Oct–Nov 21.7 vs 26.6; unseen 2026 season 18.8 (R² 0.48) vs 22.9. Beats the average in 8 of 9 burning seasons. Fire-feature sensitivity: 26% of modelled Oct–Nov PM2.5 (16.8 µg/m³; a sensitivity of the model, not source apportionment); SHAP: weather 36%, season 29%, fires 21% | Air Quality page (C, E, H), Models page (B1), Copilot |
+| B2 | Historical next-day exceedance warning (daily PM2.5 > 60 µg/m³) | Gradient boosting and logistic regression vs "same as today", monthly climatology and the CAMS next-day value; pairs split by **target** date | `ml/air_models.py` | `air_warning_holdout_2026.csv`, `air_summary.json` | All years (leave one target year out): AUC 0.92; F1 0.78 vs 0.77 for "same as today" and 0.565 for CAMS (CAMS false-alarm ratio 0.48). Oct–Nov 2026 holdout (232 pairs, 54% unhealthy): F1 0.90 (logistic regression, AUC 0.934, Brier 0.098) and 0.88 (gradient boosting, AUC 0.938, Brier 0.093) vs 0.89 "same as today", 0.81 climatology and 0.72 CAMS. No model is clearly better than persistence at the yes/no call; the classifiers add a probability. A historical evaluation with observed next-day weather, not a live forecast | Air Quality page (F), Models page (B2), Copilot |
+| B3 | PM2.5 removed by trees | Dry-deposition estimate (velocity × concentration × leaf area, minus resuspension), low / central / high | `ml/air_models.py` | `air_summary.json` | Conditional estimate: the 34 ha of campus canopy deposit about 942 kg of PM2.5 a year (212–5,889 kg); the 200-tree plan adds about 13.9 kg a year (3.1–86.6 kg), the 100-tree plan 6.9 kg (1.6–43.3). Computed from each plan's allocated trees. Greening is mainly a cooling measure with an air-quality co-benefit | Air Quality page (G), Planting Optimizer, Models page (B3), Copilot |
+| B4 | Fewer crop fires, cleaner air? | Mann-Kendall + Sen's slope on yearly Oct–Nov means at the 4 CPCB monitors; fire contribution from the B1 leave-one-year-out models | `ml/air_models.py` | `air_burn_season_by_year.csv`, `air_summary.json` | 2018–19 to 2025–26: fires within 200 km −58% (p = 0.048), PM2.5 from fires −26% (estimate), observed PM2.5 +1.8% (p = 0.92), other PM2.5 +14%. Fewer crop fires have not meant cleaner October–November air (a non-significant trend over nine seasons is not proof of no effect) | Air Quality page (D), Models page (B4), Copilot |
 
-The B rows are the air-quality models (Part B). They describe regional air at reference monitors, so they are context for the campus and never change the priority. Fire shares are the model's attribution (the same days predicted with and without fire features), not proof of cause; the warning is tested on past data with observed next-day weather, so a live version would be somewhat less accurate. Cards B1–B4 and figures 20–24 are on the Models & validation page; full results are in [`docs/2026-11-27-ml-phase2-results.md`](docs/2026-11-27-ml-phase2-results.md) (M9).
+The B rows are the air-quality models (Part B). They describe regional air at reference monitors, so they are context for the campus and never change the priority. Fire shares are a sensitivity of the model (the same days predicted with and without fire features), not source apportionment or proof of cause; the warning is a historical evaluation with observed next-day weather, so a live version would be somewhat less accurate. The active run uses the hardened splits: B2 split by target date, a leave-stations-out climatology fitted on the training monitors only (MAE 20.30 µg/m³; 19.73 in the superseded run, which leaked the held-out monitor) and forward chaining (gradient boosting 17.27 vs climatology 19.62 µg/m³). See [`docs/RUN_ACTIVATION_2026-12-04.md`](docs/RUN_ACTIVATION_2026-12-04.md). Cards B1–B4 and figures 20–24 are on the Models & validation page; full results are in [`docs/2026-11-27-ml-phase2-results.md`](docs/2026-11-27-ml-phase2-results.md) (M9).
 
 ---
 
@@ -533,7 +678,7 @@ Generated at runtime in `backend/data/processed/` (git-ignored): `open_meteo_rec
 | Method | Endpoint | Description |
 |:-:|---|---|
 | `GET` | `/` | Service status |
-| `GET` | `/health` | Health check with dataset availability |
+| `GET` | `/health` | Health check with dataset availability, `ml_integrity` (Part A) and `air_integrity` (Part B), each with status, servable and failed checks |
 | `GET` | `/summary` | Campus summary |
 | `GET` | `/zones/ndvi`, `/zones/land-cover`, `/zones/historical-ndvi` | Raw zone datasets |
 | `GET` | `/zones/landsat-history` | Optional Landsat context with year metadata |
@@ -542,12 +687,20 @@ Generated at runtime in `backend/data/processed/` (git-ignored): `open_meteo_rec
 | `GET` | `/api/priority/zones` | Zones ranked by the area-weighted mean of their cell priorities |
 | `GET` | `/api/priority/cells` | Every scored cell with criteria (raw and 0–100), priority, rank and robustness |
 | `GET` | `/api/priority/cells/{cell_id}` | One cell's full profile |
-| `GET` | `/api/plan?trees=50\|100\|200\|500\|1000` | Precomputed planting plan for a tree budget |
+| `GET` | `/api/plan?trees=50\|100\|200\|500\|1000` | Precomputed planting plan for a tree budget: requested and allocated trees, solver status, the fair comparison and the plan's B3 estimate |
+| `GET` | `/api/plan/fair-comparison` | Every saved plan re-validated and scored against constraint-matched baselines (greedy by priority, greedy by benefit, random), plus the legacy unconstrained greedy as a reference |
 | `GET` | `/api/ml/summary`, `/api/ml/figures/{name}` | Model cards, key findings and figures |
+| `GET` | `/api/ml/details` | Everything the Models & Validation page shows: per-module metrics, baselines, holdouts, confusion matrices, cluster profiles, heat estimates, AHP and robustness |
+| `GET` | `/api/ml/integrity` | The integrity checks run on the saved model run, input fingerprints and library versions |
+| `GET` | `/api/trends/monthly?unit=campus\|zone\|cell&id=` | Monthly Sentinel-2 NDVI 2019–2025 (area-weighted over scored cells), climatology and seasonal-Kendall result |
+| `GET` | `/api/trends/lst?unit=campus\|zone\|cell&id=` | April–June Landsat land surface temperature by year, with the campus panel association |
 | `GET` | `/api/air/summary` | Air-quality models B1–B4: headline figures, drivers and baselines, fire trend, warning skill, trees, limits, sources (read-only; `status: "not_run"` if the results are missing) |
 | `GET` | `/api/air/season?station=Patiala` | Daily October–November 2026 (unseen season) series for one CPCB monitor: observed, model, model without fires, CAMS, upwind fires (404 for an unknown or ambiguous monitor) |
 | `GET` | `/api/air/burn-seasons` | October–November means by year 2018–2026 with the fire contribution and trend tests |
-| `GET` | `/api/air/warning` | Next-day unhealthy-air probability per CPCB monitor for the latest day in the dataset (not a live forecast) and its skill |
+| `GET` | `/api/air/network` | Monitors used for modelling with source and coverage (no modelled values) |
+| `GET` | `/api/air/integrity` | Part B integrity checks (independent of Part A) |
+| `GET` | `/api/air/warning` | Historical next-day exceedance evaluation per CPCB monitor: issue date, target date, probability, observed outcome and skill (not a live forecast) |
+| `GET` | `/api/air/trees?trees=` | Conditional PM2.5 deposition (B3) for a precomputed plan, from its allocated trees (404 for an unsupported budget) |
 | `GET` | `/api/environment/current?refresh=` | Modelled PM: current, 24-hour means, hourly records, freshness (context only) |
 | `GET` | `/api/environment/air-quality/history?hours=24..168` | Hourly PM history |
 | `GET` | `/aqi/open-meteo/recent?start_date=&end_date=` | Legacy explicit date range (validated, ≤ 31 days) |
@@ -568,7 +721,7 @@ Generated at runtime in `backend/data/processed/` (git-ignored): `open_meteo_rec
 ```powershell
 # Backend: pytest (mocked Open-Meteo and Gemini; real MCP client) — no internet needed
 cd backend
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-ml.txt -c requirements-lock.txt
 .\.venv\Scripts\python.exe -m pytest
 
 # Frontend unit and component tests (Vitest + Testing Library), lint and build
@@ -584,18 +737,28 @@ npm run test:e2e
 
 Playwright uses the locally installed Google Chrome (`channel: "chrome"`). To use Playwright's bundled Chromium instead, run `npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium`. The E2E suite writes review screenshots to `review-screenshots/` (git-ignored).
 
-### Latest results (4 Dec 2026)
+### Latest results (4 Dec 2026, active run `A-20261204T044447Z-7bb94a65f7` / `B-20261204T044451Z-1ed51c75cc`)
 
 | Suite | Result |
 |---|---|
-| Backend pytest (decision engine API, air-quality cache, air-quality model API, Copilot agent with scripted Gemini responses, MCP server) | **149 passed**, 4 skipped (the model-pipeline tests need scikit-learn and SciPy, which the API environment does not install) |
-| Frontend Vitest (components, Copilot panel, safe Markdown, priority and scenario maths, air-quality helpers, CSV, hooks) | **141 passed** |
+| Backend pytest, 17 files (decision engine API; Part A and Part B integrity; **38 scientific regression**, **42 hardening** and **11 run-provenance** tests; **36 Copilot answer-checking tests**; **23 local-only guard and security tests**; model pipeline; air-quality models and cache; Copilot agent with scripted Gemini responses; MCP server) | **326 passed**, 0 failed, 0 errors, 0 skipped |
+| Frontend Vitest, 14 files (components, Air Quality sections, Copilot panel and verification note, map search, safe Markdown, priority and scenario maths, CSV, hooks incl. out-of-order responses) | **151 passed**, 0 skipped |
 | ESLint · production build | 0 problems · succeeded |
-| Playwright (workflow smoke 11, incl. the seven Air Quality sections; Copilot 5; axe WCAG A/AA 3) | **19 passed**, 0 accessibility violations in light and dark themes |
+| Playwright (workflow smoke 11, Copilot 5, axe WCAG A/AA 3, release acceptance 2) | **21 passed**, 0 accessibility violations in light and dark themes, overlays and phone layouts; B3 identical in the API, the Planting Optimizer, its CSV export and the Air Quality page for every budget |
+| Visual review | 9 pages × 6 widths (320, 390, 768, 1024, 1440, 1920 px) × 2 themes = 108 views per pass: applied theme, horizontal overflow, elements outside the viewport, console errors and failed requests checked automatically, plus a manual review. The manual review in this release pass found three polish defects (a comma splice, crowded axis labels, ASCII units) and, in the final screenshots, a land-cover caveat left over from the superseded run; all fixed. The final check on the released production build found none in 108 views |
+| Clean install | The release file set copied to an empty folder (no `.env`, virtual environment or `node_modules`), a new Python 3.13 virtual environment and `npm ci`, then the CI steps: see the integration report |
+| Continuous integration | [`.github/workflows/ci.yml`](.github/workflows/ci.yml): backend tests and integrity of the committed run, frontend lint, tests and build; no secrets, the Copilot stays offline. Runs on every pull request and on pushes to `main` |
+| Dependency audit | `npm audit` (full and `--omit=dev`): 0 vulnerabilities · `pip-audit` on `backend/requirements-lock.txt` (73 packages): no known vulnerabilities |
+
+The scientific regression tests (`backend/tests/test_scientific_regression.py`) check, among other things: AHP judgement validation, reciprocity and normalisation; that the committed weights are reproducible from the config; robust scaling; TOPSIS and rank-tie handling; seeded rank stability; MILP edge cases (no feasible site, budget below the minimum site, single zone with a cap); integrity tamper tests on a copy of the run (an edited priority, foreign weights, a plan over capacity, a changed input hash, a missing file → refused or flagged); that the API returns 503 for a mixed run; that the page data keeps negative results (the baseline that beats the selected model, "not forecasts of 2026", "not air temperature"); and that the Copilot answer checker reads thousands separators.
+
+The hardening regression tests (`backend/tests/test_hardening.py`) pin the fixes of the scientific hardening pass: B2 pairs built from explicit issue and target dates (30 Sep → 1 Oct belongs to the holdout, 31 Dec → 1 Jan to the target year, a missing next day drops the pair, duplicates are refused, the split is by target date); invalid probabilities refused; baselines that use training data only; B3 proportional to the allocated trees and identical on every surface; a corrupt or mismatched air run that leaves Part A working; no PM criterion in the AHP; a land-cover choice that does not depend on test labels; forecast re-selection that never sees held-out blocks; and planting plans that are feasible and never score below a feasible heuristic under the same constraints.
+
+The run-provenance tests (`backend/tests/test_run_provenance.py`) check that run IDs are deterministic and independent of line endings, that an edited Part A or Part B artifact or foreign metadata is refused, that a Part B run built from another Part A run keeps B1, B2 and B4 but withholds B3, and that the runtime planting baselines equal the saved ones. The answer-checking tests (`backend/tests/test_grounding.py`) cover each kind of Copilot number error: a figure from another entity or metric (for example F1 given as AUC), drift, wrong rounding, a hallucinated figure, a wrong sign, unit or date, thousands separators, B3 ranges and overstated conclusions, plus the correction flow (verified, corrected once, removed). The security tests (`backend/tests/test_security.py`) cover the host allow-list, refused cross-site POSTs, path traversal in figure names, run changes between requests and concurrent requests.
 
 Copilot tests never call Gemini: the backend suite replays scripted Gemini responses (real `google-genai` response objects) through the tool loop, and the browser suite (`e2e/copilot.spec.js`) mocks only the Copilot endpoints while the real backend serves all data. MCP tests use the official MCP client, both in-process and by launching `backend/mcp_server.py` as a stdio subprocess. A live Gemini check is a manual step: ask a question in the panel, or use **Settings → AI Copilot → Check connection**.
 
-The backend suite checks that the API serves the saved engine outputs exactly (AHP weights, zone order Z03 · Z05 · Z02 · Z04 · Z01, cell priorities equal to the weighted criteria) and that the air-quality responses carry no priority; `test_air_api.py` checks the `/api/air/*` figures against the saved results. Run the model pipeline tests with `pip install -r requirements-ml.txt` (or in the Colab notebook).
+The backend suite checks that the API serves the saved engine outputs exactly (AHP weights, zone order Z03 · Z05 · Z02 · Z04 · Z01, cell priorities equal to the weighted criteria) and that the air-quality response carries no priority. The model-pipeline tests need `pip install -r requirements-ml.txt`; without scikit-learn and SciPy they are skipped.
 
 ---
 
@@ -609,15 +772,20 @@ The backend suite checks that the API serves the saved engine outputs exactly (A
 - Satellite data have **finite spatial resolution**; small features mix within pixels and 50 m cells.
 - **Sentinel-2** (seasonal Oct–Dec) and **Landsat** (annual) are different sensors and are shown separately, never merged.
 - **PM values are regional modelled estimates** near one coordinate, not campus or zone measurements, and do not affect the priority.
-- **AHP weights** are expert judgements; the robustness checks show how much the ranking depends on them (the overall order is stable, exact top-40 membership less so).
-- **Cooling** is an association measured from 12 summers of satellite data (Landsat thermal is 100 m native), not a controlled experiment; benefits assume trees reach about 25 m² canopy.
+- **AHP weights** are a team draft of pairwise judgements, not yet mentor-reviewed; the robustness checks show how much the ranking depends on them (the overall order is stable, exact top-40 membership less so).
+- **Forecasts** on the Models page are hindcasts of 2025 used to test skill, not forecasts of 2026. Forecasting campus-relative NDVI did not beat persistence.
+- **Land cover:** a simple logistic-regression baseline scores higher than the selected random forest on the test points (which were inspected in earlier runs and are a re-used holdout); the selection uses training-only cross-validation. Both were labelled from imagery by the team.
+- **Anomalies** are a review shortlist, not confirmed damage; **trend flags** are statistical, and none of the annual declines survives false-discovery-rate correction.
+- **Reproducibility:** two local reruns with the locked environment (`backend/requirements-lock.txt`) produced identical outputs except timestamps and three SHAP beeswarm figures (random jitter); priorities, plans, trends, clusters and anomalies reproduce exactly. XGBoost scores vary by about ±0.015 between library builds (Colab vs local). The active run's manifest is the reference the app serves.
+- **Cooling** is an association measured from 12 summers of satellite land surface temperature (Landsat thermal is 100 m native), not air temperature and not a controlled experiment; benefits assume trees reach about 25 m² canopy.
 - **Planting plans and plantable potential are not verified planting sites**; any intervention needs ground review.
 - The land-cover classifier was trained on points one person labelled from imagery.
 - **No causal link** between campus vegetation change and air quality is claimed.
 - **Air-quality models** describe regional air at reference monitors, not the campus. The fire share is the model's attribution, not proof that fires caused a given day's PM2.5; fire features add little day-to-day accuracy over weather and season. MODIS misses small and cloud-covered fires, so the fire share is likely a lower bound. Nine burning seasons give trend tests little power.
-- The **next-day warning** is the model's output for the latest day in the dataset, tested with observed next-day weather; it is not a live forecast.
+- The **next-day warning** is a historical evaluation: each past issue day's probability is scored against the known next-day outcome, using observed next-day weather. It is not a live forecast, and live skill is untested. Pairs are split by target date: the 4 pairs issued on 30 Sep 2026 for 1 Oct are in the holdout (the superseded 3 Dec run split by issue date and had them in training).
 - **PM2.5 removed by trees** is a dry-deposition estimate with a wide range, not a measurement.
-- The **AI Copilot** is a language model: it can still phrase things imperfectly. Its figures come from tools and are checked, but its interpretation is not reviewed; rely on the dashboard views for decisions. It needs internet access and a Gemini key, depends on Google's availability and quota, and its API is unauthenticated, so do not expose the backend publicly without adding authentication.
+- The **AI Copilot** is a language model: it can still phrase things imperfectly. Its figures come from tools and every figure is checked against the data by metric and entity; a mismatch gets one bounded correction and is otherwise removed. Its interpretation is not reviewed; rely on the dashboard views for decisions. It needs internet access and a Gemini key and depends on Google's availability and quota.
+- **No authentication.** The API is bound to `127.0.0.1` for the capstone demonstration. It refuses requests naming another host (DNS rebinding) and POST requests from other web pages, but these are local safeguards, not authentication, and CORS is not authentication either. **Authentication (for example an API key or OAuth in front of `/api/ai/*`), TLS and per-user rate limits are mandatory before any deployment beyond localhost.**
 - The **MCP server** runs locally over stdio with the permissions of the user who starts it; it is read-only but has no authentication of its own.
 
 ---
@@ -658,6 +826,9 @@ The backend suite checks that the API serves the saved engine outputs exactly (A
 - [x] Air-quality intelligence: fire and weather drivers of PM2.5, next-day warning, tree removal estimate, fire trend (B1–B4)
 - [ ] Local PM sensor validation (ESP32 PM2.5 / PM10 node)
 - [ ] Field, drone and phone-image validation workflows
+- [x] Model-run integrity checks, provenance and scientific regression tests
+- [x] Models & Validation page and Planting Optimizer
+- [x] Scientific hardening: training-only model selection, fair planting baselines with an independent feasibility check, Part B integrity checks, B2 as a historical evaluation
 - [ ] Mentor-reviewed AHP judgements
 - [ ] Plant-species recommendation
 - [ ] PostGIS storage and GeoTIFF tile rendering
@@ -669,6 +840,7 @@ The backend suite checks that the API serves the saved engine outputs exactly (A
 
 - **Capstone project**, Thapar Institute of Engineering & Technology (TIET), Patiala, Punjab, India.
 - **Original MVP** (Earth Engine exports, CSV-first FastAPI backend, first dashboard): [@Gupta2708](https://github.com/Gupta2708). Its commits are preserved in this repository's history.
+- **Team CPG 333.** Team lead: Vijayshree Vaibhav. ML contribution (modules M0–M8, decision engine, planting optimiser): Vaibhav ([@Gupta2708](https://github.com/Gupta2708)). Design reference: Tamanna.
 - **Premium dashboard upgrade, Gemini AI Copilot and MCP server:** Vijayshree Vaibhav ([@vijayshreepathak](https://github.com/vijayshreepathak)).
 - **Data and services:** Google Earth Engine with Copernicus Sentinel-2, USGS/NASA Landsat and Google Dynamic World; Open-Meteo Air Quality API (CAMS); OpenAQ; map tiles © OpenStreetMap contributors; Google Gemini API.
 

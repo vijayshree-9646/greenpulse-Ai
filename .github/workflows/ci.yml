@@ -1,0 +1,75 @@
+# Continuous integration for GreenPulse AI.
+# Runs without any Gemini credentials and never contacts a paid model service: the Copilot tests replay scripted
+# Gemini responses, and no secret is defined or read here. Open-Meteo calls are mocked in the backend suite.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and scientific checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Belt and braces: the AI must stay offline in CI even if a key were ever configured for the repository.
+      GEMINI_API_KEY: ""
+      AI_ASSISTANT_ENABLED: "false"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install (supported ranges, pinned to the lock file)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt -r requirements-ml.txt -c requirements-lock.txt
+      - name: Integrity of the committed run (manifests, hashes, decision engine)
+        run: |
+          python - <<'EOF'
+          from app import air_integrity, config, integrity
+          a = integrity.run_checks(config.BASE_DIR / "data" / "ml", config.RAW_DATA_DIR, integrity.DECISION_CONFIG_PATH)
+          b = air_integrity.run_checks(config.BASE_DIR / "data" / "ml", config.RAW_DATA_DIR / "air")
+          print("Part A", a["status"], a.get("run_id"), "| Part B", b["status"], b.get("run_id"), "b3_compatible", b.get("b3_compatible"))
+          assert a["servable"] and b["servable"] and b["b3_compatible"], (a["errors"], b["errors"])
+          EOF
+      - name: Scientific regression, hardening and run-provenance tests
+        run: python -m pytest tests/test_scientific_regression.py tests/test_hardening.py tests/test_run_provenance.py -rs
+      - name: All other backend tests (API, Copilot with scripted Gemini, grounding, MCP, security)
+        run: >-
+          python -m pytest -rs
+          --ignore=tests/test_scientific_regression.py --ignore=tests/test_hardening.py --ignore=tests/test_run_provenance.py
+
+  frontend:
+    name: Frontend lint, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
